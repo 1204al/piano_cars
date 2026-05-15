@@ -25,23 +25,40 @@ struct ContentView: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
-            lessonFrame
-            bottomControls
-        }
-        .padding(.horizontal, 30)
-        .padding(.vertical, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            LinearGradient(
-                colors: [
-                    Color(red: 0.08, green: 0.08, blue: 0.08),
-                    Color(red: 0.16, green: 0.15, blue: 0.13)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+        GeometryReader { geometry in
+            let isLandscape = geometry.size.width > geometry.size.height
+            let outerPadding = isLandscape ? 18.0 : 30.0
+            let verticalPadding = isLandscape ? 14.0 : 24.0
+            let keyboardHeight = isLandscape ? 148.0 : 165.0
+            let bottomControlsHeight = 42.0
+            let frameHeight = max(
+                560.0,
+                geometry.size.height - (verticalPadding * 2) - bottomControlsHeight - 12
             )
-        )
+            let scoreHeight = max(
+                isLandscape ? 455.0 : 575.0,
+                frameHeight - 48 - 42 - keyboardHeight - 32
+            )
+
+            VStack(spacing: 12) {
+                lessonFrame(scoreHeight: scoreHeight, keyboardHeight: keyboardHeight)
+                bottomControls
+                    .frame(height: bottomControlsHeight)
+            }
+            .padding(.horizontal, outerPadding)
+            .padding(.vertical, verticalPadding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.08, green: 0.08, blue: 0.08),
+                        Color(red: 0.16, green: 0.15, blue: 0.13)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+        }
         .onAppear {
             midi.start()
         }
@@ -59,18 +76,18 @@ struct ContentView: View {
         }
     }
 
-    private var lessonFrame: some View {
+    private func lessonFrame(scoreHeight: CGFloat, keyboardHeight: CGFloat) -> some View {
         VStack(spacing: 0) {
             titleBar
             lessonPrompt
 
             NotebookScoreView(notes: song, currentIndex: currentIndex)
                 .frame(maxWidth: .infinity)
-                .frame(height: 525)
+                .frame(height: scoreHeight)
 
-            pianoDock
+            pianoDock(keyboardHeight: keyboardHeight)
         }
-        .frame(maxWidth: 1040)
+        .frame(maxWidth: 1180)
         .background(Color(red: 0.94, green: 0.94, blue: 0.88))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
@@ -93,18 +110,14 @@ struct ContentView: View {
             } label: {
                 Label(isComplete ? "Start Again" : "Move Notes", systemImage: isComplete ? "arrow.counterclockwise" : "arrow.right.circle.fill")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .tint(.orange)
+            .buttonStyle(ChromePillButtonStyle(tint: Color(red: 0.96, green: 0.53, blue: 0.16)))
 
             Button {
                 resetSong()
             } label: {
                 Image(systemName: "backward.end.fill")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .tint(.white)
+            .buttonStyle(ChromeIconButtonStyle())
 
             PianoConnectionMenu(
                 status: midi.status,
@@ -145,7 +158,7 @@ struct ContentView: View {
         .background(Color(red: 0.98, green: 0.95, blue: 1.0))
     }
 
-    private var pianoDock: some View {
+    private func pianoDock(keyboardHeight: CGFloat) -> some View {
         VStack(spacing: 6) {
             Text("PIANO")
                 .font(.caption2.weight(.black))
@@ -158,7 +171,7 @@ struct ContentView: View {
                 wrongPitch: wrongPitch,
                 onTap: handleKeyboardTap
             )
-            .frame(height: 145)
+            .frame(height: keyboardHeight)
         }
         .padding(.horizontal, 14)
         .padding(.top, 8)
@@ -175,16 +188,14 @@ struct ContentView: View {
             } label: {
                 Label("Refresh MIDI", systemImage: "arrow.clockwise")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.regular)
+            .buttonStyle(ChromePillButtonStyle(tint: Color(red: 0.19, green: 0.32, blue: 0.48)))
 
             Button {
                 isShowingBluetoothMIDI = true
             } label: {
                 Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.regular)
+            .buttonStyle(ChromePillButtonStyle(tint: Color(red: 0.19, green: 0.32, blue: 0.48)))
 
             Spacer()
 
@@ -277,6 +288,66 @@ struct ContentView: View {
     }
 }
 
+private struct ChromePillButtonStyle: ButtonStyle {
+    let tint: Color
+    var foreground: Color = .white
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.black))
+            .lineLimit(1)
+            .minimumScaleFactor(0.74)
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [tint.opacity(0.98), tint.opacity(0.72)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.white.opacity(0.18), lineWidth: 1)
+            )
+            .shadow(color: tint.opacity(configuration.isPressed ? 0.18 : 0.34), radius: 8, y: 3)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
+private struct ChromeIconButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.black))
+            .foregroundStyle(.white)
+            .frame(width: 40, height: 34)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.22),
+                                Color.white.opacity(0.11)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.white.opacity(0.16), lineWidth: 1)
+            )
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
 private struct PianoConnectionMenu: View {
     let status: String
     let isConnected: Bool
@@ -308,23 +379,39 @@ private struct PianoConnectionMenu: View {
                 }
             }
         } label: {
+            let tint = isConnected ? Color(red: 0.36, green: 0.78, blue: 0.30) : Color(red: 0.34, green: 0.35, blue: 0.39)
+
             HStack(spacing: 7) {
                 Circle()
-                    .fill(isConnected ? Color.green : Color.gray)
+                    .fill(isConnected ? Color.white.opacity(0.95) : Color.white.opacity(0.42))
                     .frame(width: 8, height: 8)
 
                 Text(isConnected ? "Piano Connected" : "Connect Piano")
-                    .font(.caption.weight(.bold))
+                    .font(.subheadline.weight(.black))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.76)
 
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.heavy))
             }
             .foregroundStyle(.white)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 7)
-            .background(isConnected ? Color.green.opacity(0.85) : Color.gray.opacity(0.45))
-            .clipShape(Capsule())
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [tint.opacity(0.98), tint.opacity(0.74)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.white.opacity(0.18), lineWidth: 1)
+            )
+            .shadow(color: tint.opacity(0.32), radius: 8, y: 3)
             .accessibilityLabel(status)
         }
     }
@@ -340,6 +427,10 @@ private struct NotebookScoreView: View {
         GeometryReader { geometry in
             let groupedNotes = chunkedNotes()
             let rowHeight = geometry.size.height / CGFloat(rows)
+            let noteScale = min(
+                1.48,
+                max(1.18, min(geometry.size.width / 840, rowHeight / 92))
+            )
 
             ZStack(alignment: .topLeading) {
                 paperBackground
@@ -349,7 +440,8 @@ private struct NotebookScoreView: View {
                         ScoreStaffRowView(
                             notes: groupedNotes.indices.contains(row) ? groupedNotes[row] : [],
                             globalStartIndex: startIndex(for: row),
-                            currentIndex: currentIndex
+                            currentIndex: currentIndex,
+                            scale: noteScale
                         )
                         .frame(height: rowHeight)
                     }
@@ -391,6 +483,7 @@ private struct ScoreStaffRowView: View {
     let notes: [SongNote]
     let globalStartIndex: Int
     let currentIndex: Int
+    let scale: CGFloat
 
     var body: some View {
         GeometryReader { geometry in
@@ -398,21 +491,21 @@ private struct ScoreStaffRowView: View {
             let noteSlots = noteSlots(width: geometry.size.width)
 
             ZStack(alignment: .topLeading) {
-                StaffLinesView()
-                    .frame(height: 62)
+                StaffLinesView(scale: scale)
+                    .frame(height: 62 * scale)
                     .offset(x: 72, y: staffTop)
                     .frame(width: geometry.size.width - 106, alignment: .leading)
 
-                TrebleClefView()
-                    .frame(width: 42, height: 78)
-                    .offset(x: 25, y: staffTop - 12)
+                TrebleClefView(scale: scale)
+                    .frame(width: 42 * scale, height: 78 * scale)
+                    .offset(x: 25, y: staffTop - 12 * scale)
 
                 ForEach(Array(notes.enumerated()), id: \.element.id) { localIndex, note in
                     let globalIndex = globalStartIndex + localIndex
 
-                    ScoreNoteGlyphView(note: note, state: state(for: globalIndex))
-                        .frame(width: 48, height: 96)
-                        .offset(x: noteSlots[localIndex], y: staffTop + noteY(note) - 25)
+                    ScoreNoteGlyphView(note: note, state: state(for: globalIndex), scale: scale)
+                        .frame(width: 48 * scale, height: 96 * scale)
+                        .offset(x: noteSlots[localIndex], y: staffTop + noteY(note) - 25 * scale)
                         .animation(.spring(response: 0.34, dampingFraction: 0.78), value: currentIndex)
                 }
             }
@@ -448,13 +541,15 @@ private struct ScoreStaffRowView: View {
         let highest = 79.0
         let lowest = 67.0
         let normalized = (Double(note.pitch.midi) - lowest) / (highest - lowest)
-        return CGFloat(28 - normalized * 56)
+        return CGFloat(28 - normalized * 56) * scale
     }
 }
 
 private struct StaffLinesView: View {
+    let scale: CGFloat
+
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 12 * scale) {
             ForEach(0..<5, id: \.self) { _ in
                 Rectangle()
                     .fill(Color(red: 0.56, green: 0.66, blue: 0.61).opacity(0.52))
@@ -465,9 +560,11 @@ private struct StaffLinesView: View {
 }
 
 private struct TrebleClefView: View {
+    let scale: CGFloat
+
     var body: some View {
         Text("𝄞")
-            .font(.system(size: 64, weight: .regular, design: .serif))
+            .font(.system(size: 64 * scale, weight: .regular, design: .serif))
             .foregroundStyle(Color(red: 0.58, green: 0.48, blue: 0.68).opacity(0.55))
     }
 }
@@ -475,31 +572,32 @@ private struct TrebleClefView: View {
 private struct ScoreNoteGlyphView: View {
     let note: SongNote
     let state: NoteGlyphState
+    let scale: CGFloat
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             if note.duration != .whole {
                 Rectangle()
                     .fill(noteInk.opacity(state == .waiting ? 0.52 : 0.82))
-                    .frame(width: 3, height: stemHeight)
-                    .offset(x: 31, y: -stemHeight + 20)
+                    .frame(width: 3 * scale, height: stemHeight)
+                    .offset(x: 31 * scale, y: -stemHeight + 20 * scale)
             }
 
             Ellipse()
                 .fill(headFill)
                 .overlay(
                     Ellipse()
-                        .stroke(noteInk.opacity(0.82), lineWidth: note.duration == .whole ? 4 : 0)
+                        .stroke(noteInk.opacity(0.82), lineWidth: note.duration == .whole ? 4 * scale : 0)
                 )
-                .frame(width: 31, height: 21)
+                .frame(width: 31 * scale, height: 21 * scale)
                 .rotationEffect(.degrees(-16))
                 .shadow(color: state == .active ? Color.black.opacity(0.22) : .clear, radius: 7)
 
             Text(note.pitch.shortName)
-                .font(.caption2.weight(.bold))
+                .font(.system(size: 11 * scale, weight: .bold))
                 .foregroundStyle(Color(red: 0.33, green: 0.34, blue: 0.34))
-                .frame(width: 40)
-                .offset(x: -4, y: 34)
+                .frame(width: 40 * scale)
+                .offset(x: -4 * scale, y: 34 * scale)
         }
         .scaleEffect(state == .active ? 1.18 : 1)
         .opacity(state == .waiting ? 0.55 : 1)
@@ -508,9 +606,9 @@ private struct ScoreNoteGlyphView: View {
     private var stemHeight: CGFloat {
         switch note.duration {
         case .quarter:
-            return 50
+            return 50 * scale
         case .half:
-            return 45
+            return 45 * scale
         case .whole:
             return 0
         }
@@ -866,19 +964,19 @@ private struct Pitch: Identifiable, Equatable {
     var stickerColor: Color {
         switch shortName {
         case "C":
-            return Color(red: 0.96, green: 0.83, blue: 0.08)
+            return Color(red: 0.97, green: 0.86, blue: 0.15)
         case "D":
-            return Color(red: 0.70, green: 0.80, blue: 0.92)
+            return Color(red: 0.77, green: 0.82, blue: 0.90)
         case "E":
-            return Color(red: 0.79, green: 0.85, blue: 0.70)
+            return Color(red: 0.83, green: 0.85, blue: 0.73)
         case "F":
-            return Color(red: 0.92, green: 0.68, blue: 0.67)
+            return Color(red: 0.93, green: 0.78, blue: 0.74)
         case "G":
-            return Color(red: 0.86, green: 0.14, blue: 0.16)
+            return Color(red: 0.87, green: 0.32, blue: 0.26)
         case "A":
-            return Color(red: 0.10, green: 0.56, blue: 0.42)
+            return Color(red: 0.26, green: 0.63, blue: 0.49)
         case "B":
-            return Color(red: 0.08, green: 0.08, blue: 0.08).opacity(0.86)
+            return Color(red: 0.25, green: 0.24, blue: 0.24)
         default:
             return Color(red: 0.16, green: 0.16, blue: 0.16)
         }
