@@ -10,7 +10,6 @@ struct ContentView: View {
     @State private var wrongPitch: Pitch?
     @State private var isShowingBluetoothMIDI = false
     @State private var drivingCars: [CarFlight] = []
-    @State private var parkedCars: [CarFlight] = []
     @State private var lessonRunID = UUID()
 
     private let song = HappyBirthdaySong.notes
@@ -25,6 +24,14 @@ struct ContentView: View {
 
     private var isComplete: Bool {
         currentIndex >= song.count
+    }
+
+    private var completedParkedNoteIndices: [Int] {
+        let drivingNoteIndices = Set(drivingCars.map(\.noteIndex))
+
+        return song.indices.filter { noteIndex in
+            noteIndex < currentIndex && !drivingNoteIndices.contains(noteIndex)
+        }
     }
 
     var body: some View {
@@ -80,26 +87,26 @@ struct ContentView: View {
     }
 
     private func lessonFrame(scoreHeight: CGFloat, keyboardHeight: CGFloat) -> some View {
-        ZStack(alignment: .topLeading) {
-            VStack(spacing: 0) {
-                titleBar
-                lessonPrompt
+        VStack(spacing: 0) {
+            titleBar
+            lessonPrompt
 
-                NotebookScoreView(notes: song, currentIndex: currentIndex)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: scoreHeight)
+            NotebookScoreView(notes: song, currentIndex: currentIndex)
+                .frame(maxWidth: .infinity)
+                .frame(height: scoreHeight)
 
-                pianoDock(keyboardHeight: keyboardHeight)
-            }
-
-            ForEach(parkedCars) { parkedCar in
+            pianoDock(keyboardHeight: keyboardHeight)
+        }
+        .overlay(alignment: .topLeading) {
+            ForEach(completedParkedNoteIndices, id: \.self) { noteIndex in
                 ParkedCarView(
-                    flight: parkedCar,
+                    pitch: song[noteIndex].pitch,
+                    noteIndex: noteIndex,
                     notes: song,
                     scoreHeight: scoreHeight
                 )
                 .allowsHitTesting(false)
-                .zIndex(12)
+                .zIndex(30)
             }
 
             ForEach(drivingCars) { carFlight in
@@ -115,6 +122,7 @@ struct ContentView: View {
                 .zIndex(20)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .frame(maxWidth: 1180)
         .background(Color(red: 0.94, green: 0.94, blue: 0.88))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -311,7 +319,6 @@ struct ContentView: View {
 
             withAnimation(.easeOut(duration: 0.08)) {
                 drivingCars.removeAll { $0.id == flight.id }
-                parkedCars.append(flight)
             }
         }
     }
@@ -332,7 +339,6 @@ struct ContentView: View {
             lastPressedPitch = nil
             wrongPitch = nil
             drivingCars = []
-            parkedCars = []
             lessonRunID = UUID()
         }
     }
@@ -405,7 +411,8 @@ private struct CarFlight: Identifiable, Equatable {
 }
 
 private struct ParkedCarView: View {
-    let flight: CarFlight
+    let pitch: Pitch
+    let noteIndex: Int
     let notes: [SongNote]
     let scoreHeight: CGFloat
 
@@ -418,21 +425,20 @@ private struct ParkedCarView: View {
     var body: some View {
         GeometryReader { geometry in
             let finish = targetPoint(width: geometry.size.width)
-            let size = max(68.0, min(108.0, geometry.size.width / 11.2))
+            let size = max(136.0, min(216.0, geometry.size.width / 5.6))
 
-            Image(flight.pitch.carAssetName)
+            Image(pitch.carAssetName)
                 .resizable()
                 .scaledToFit()
                 .frame(width: size, height: size)
-                .rotationEffect(.degrees(-90))
                 .shadow(color: .black.opacity(0.24), radius: 7, y: 4)
                 .position(finish)
         }
     }
 
     private func targetPoint(width: CGFloat) -> CGPoint {
-        let row = rowIndex(for: flight.noteIndex)
-        let localIndex = max(0, flight.noteIndex - rowStarts[row])
+        let row = rowIndex(for: noteIndex)
+        let localIndex = max(0, noteIndex - rowStarts[row])
         let notesInRow = rowLengths[row]
         let rowHeight = scoreHeight / CGFloat(scoreRows)
         let scale = noteScale(width: width, rowHeight: rowHeight)
@@ -440,7 +446,7 @@ private struct ParkedCarView: View {
         let usableWidth = width - 155
         let step = usableWidth / CGFloat(max(notesInRow - 1, 1))
         let slotX = 86 + CGFloat(localIndex) * step
-        let note = notes.indices.contains(flight.noteIndex) ? notes[flight.noteIndex] : nil
+        let note = notes.indices.contains(noteIndex) ? notes[noteIndex] : nil
         let noteYOffset = note.map { noteY($0, scale: scale) } ?? 0
         let x = slotX + 15 * scale
         let y = titleHeight + promptHeight + CGFloat(row) * rowHeight + staffTop + noteYOffset - 7 * scale
@@ -492,7 +498,7 @@ private struct FlyingCarView: View {
         GeometryReader { geometry in
             let start = startPoint(width: geometry.size.width)
             let finish = targetPoint(width: geometry.size.width)
-            let size = max(82.0, min(132.0, geometry.size.width / 9.2))
+            let size = max(164.0, min(264.0, geometry.size.width / 4.6))
             let carPosition = interpolatedPoint(from: start, to: finish, progress: CGFloat(travel))
 
             ZStack {
@@ -515,7 +521,6 @@ private struct FlyingCarView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: size, height: size)
-                    .rotationEffect(.degrees(-90))
                     .shadow(color: .black.opacity(0.34), radius: 10, y: 6)
                     .position(carPosition)
                     .scaleEffect(travel >= 0.98 ? 0.82 : 1.0)
