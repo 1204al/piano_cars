@@ -47,6 +47,7 @@ xcodebuild \
   -destination "platform=iOS,id=$DEVICE_ID" \
   -configuration Debug \
   -derivedDataPath "$DERIVED_DATA" \
+  -allowProvisioningUpdates \
   build
 
 echo "Installing app..."
