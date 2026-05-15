@@ -678,12 +678,12 @@ private struct PianoKeyboardView: View {
             return .wrong
         }
 
-        if pitch == playedPitch {
-            return .played
-        }
-
         if pitch == activePitch {
             return .next
+        }
+
+        if pitch == playedPitch {
+            return .played
         }
 
         return .idle
