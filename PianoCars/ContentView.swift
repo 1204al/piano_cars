@@ -9,6 +9,8 @@ struct ContentView: View {
     @State private var lastPressedPitch: Pitch?
     @State private var wrongPitch: Pitch?
     @State private var isShowingBluetoothMIDI = false
+    @State private var carFlight: CarFlight?
+    @State private var carFlightProgress = false
 
     private let song = HappyBirthdaySong.notes
 
@@ -77,15 +79,30 @@ struct ContentView: View {
     }
 
     private func lessonFrame(scoreHeight: CGFloat, keyboardHeight: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            titleBar
-            lessonPrompt
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                titleBar
+                lessonPrompt
 
-            NotebookScoreView(notes: song, currentIndex: currentIndex)
-                .frame(maxWidth: .infinity)
-                .frame(height: scoreHeight)
+                NotebookScoreView(notes: song, currentIndex: currentIndex)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: scoreHeight)
 
-            pianoDock(keyboardHeight: keyboardHeight)
+                pianoDock(keyboardHeight: keyboardHeight)
+            }
+
+            if let carFlight {
+                FlyingCarView(
+                    flight: carFlight,
+                    notes: song,
+                    scoreHeight: scoreHeight,
+                    keyboardHeight: keyboardHeight,
+                    progress: carFlightProgress
+                )
+                .allowsHitTesting(false)
+                .transition(.opacity.combined(with: .scale(scale: 0.72)))
+                .zIndex(4)
+            }
         }
         .frame(maxWidth: 1180)
         .background(Color(red: 0.94, green: 0.94, blue: 0.88))
@@ -261,11 +278,36 @@ struct ContentView: View {
     }
 
     private func advance(playedPitch: Pitch) {
+        let departingIndex = currentIndex
         wrongPitch = nil
+        launchCar(pitch: playedPitch, noteIndex: departingIndex)
 
         withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
             lastPressedPitch = playedPitch
             currentIndex += 1
+        }
+    }
+
+    private func launchCar(pitch: Pitch, noteIndex: Int) {
+        let flight = CarFlight(pitch: pitch, noteIndex: noteIndex)
+        carFlight = flight
+        carFlightProgress = false
+
+        DispatchQueue.main.async {
+            withAnimation(.interpolatingSpring(stiffness: 760, damping: 48)) {
+                carFlightProgress = true
+            }
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.46) {
+            guard carFlight?.id == flight.id else {
+                return
+            }
+
+            withAnimation(.easeOut(duration: 0.1)) {
+                carFlight = nil
+            }
+            carFlightProgress = false
         }
     }
 
@@ -284,6 +326,8 @@ struct ContentView: View {
             currentIndex = 0
             lastPressedPitch = nil
             wrongPitch = nil
+            carFlight = nil
+            carFlightProgress = false
         }
     }
 }
@@ -345,6 +389,95 @@ private struct ChromeIconButtonStyle: ButtonStyle {
             )
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
             .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
+private struct CarFlight: Identifiable, Equatable {
+    let id = UUID()
+    let pitch: Pitch
+    let noteIndex: Int
+}
+
+private struct FlyingCarView: View {
+    let flight: CarFlight
+    let notes: [SongNote]
+    let scoreHeight: CGFloat
+    let keyboardHeight: CGFloat
+    let progress: Bool
+
+    private let titleHeight = 48.0
+    private let promptHeight = 42.0
+    private let pianoHorizontalPadding = 14.0
+    private let pianoTopPadding = 8.0
+    private let pianoLabelHeight = 10.0
+    private let pianoLabelSpacing = 6.0
+    private let scoreRows = 4
+    private let rowStarts = [0, 6, 12, 20]
+    private let rowLengths = [6, 6, 8, 6]
+    private let whitePitches = ["C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5", "D5", "E5", "F5", "G5"]
+
+    var body: some View {
+        GeometryReader { geometry in
+            let start = startPoint(width: geometry.size.width)
+            let finish = targetPoint(width: geometry.size.width)
+            let size = max(46.0, min(74.0, geometry.size.width / 14.5))
+
+            Image(flight.pitch.carAssetName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+                .rotationEffect(.degrees(-90))
+                .shadow(color: .black.opacity(0.26), radius: 7, y: 4)
+                .position(progress ? finish : start)
+        }
+    }
+
+    private func targetPoint(width: CGFloat) -> CGPoint {
+        let row = rowIndex(for: flight.noteIndex)
+        let localIndex = max(0, flight.noteIndex - rowStarts[row])
+        let notesInRow = rowLengths[row]
+        let rowHeight = scoreHeight / CGFloat(scoreRows)
+        let scale = noteScale(width: width, rowHeight: rowHeight)
+        let staffTop = rowHeight * 0.34
+        let usableWidth = width - 155
+        let step = usableWidth / CGFloat(max(notesInRow - 1, 1))
+        let slotX = 86 + CGFloat(localIndex) * step
+        let note = notes.indices.contains(flight.noteIndex) ? notes[flight.noteIndex] : nil
+        let noteYOffset = note.map { noteY($0, scale: scale) } ?? 0
+        let x = slotX + 15 * scale
+        let y = titleHeight + promptHeight + CGFloat(row) * rowHeight + staffTop + noteYOffset - 7 * scale
+
+        return CGPoint(x: x, y: y)
+    }
+
+    private func startPoint(width: CGFloat) -> CGPoint {
+        let keyIndex = whitePitches.firstIndex(of: flight.pitch.name) ?? 0
+        let keyboardWidth = max(1, width - pianoHorizontalPadding * 2)
+        let whiteWidth = keyboardWidth / CGFloat(whitePitches.count)
+        let x = pianoHorizontalPadding + CGFloat(keyIndex) * whiteWidth + whiteWidth / 2
+        let keyboardTop = titleHeight + promptHeight + scoreHeight + pianoTopPadding + pianoLabelHeight + pianoLabelSpacing
+        let y = keyboardTop + keyboardHeight * 0.70
+
+        return CGPoint(x: x, y: y)
+    }
+
+    private func rowIndex(for noteIndex: Int) -> Int {
+        for row in rowStarts.indices.reversed() where noteIndex >= rowStarts[row] {
+            return row
+        }
+
+        return 0
+    }
+
+    private func noteScale(width: CGFloat, rowHeight: CGFloat) -> CGFloat {
+        min(1.26, max(1.04, min(width / 970, rowHeight / 112)))
+    }
+
+    private func noteY(_ note: SongNote, scale: CGFloat) -> CGFloat {
+        let highest = 79.0
+        let lowest = 67.0
+        let normalized = (Double(note.pitch.midi) - lowest) / (highest - lowest)
+        return CGFloat(26 - normalized * 52) * scale
     }
 }
 
@@ -428,8 +561,8 @@ private struct NotebookScoreView: View {
             let groupedNotes = chunkedNotes()
             let rowHeight = geometry.size.height / CGFloat(rows)
             let noteScale = min(
-                1.48,
-                max(1.18, min(geometry.size.width / 840, rowHeight / 92))
+                1.26,
+                max(1.04, min(geometry.size.width / 970, rowHeight / 112))
             )
 
             ZStack(alignment: .topLeading) {
@@ -492,20 +625,20 @@ private struct ScoreStaffRowView: View {
 
             ZStack(alignment: .topLeading) {
                 StaffLinesView(scale: scale)
-                    .frame(height: 62 * scale)
+                    .frame(height: 58 * scale)
                     .offset(x: 72, y: staffTop)
                     .frame(width: geometry.size.width - 106, alignment: .leading)
 
                 TrebleClefView(scale: scale)
-                    .frame(width: 42 * scale, height: 78 * scale)
+                    .frame(width: 38 * scale, height: 72 * scale)
                     .offset(x: 25, y: staffTop - 12 * scale)
 
                 ForEach(Array(notes.enumerated()), id: \.element.id) { localIndex, note in
                     let globalIndex = globalStartIndex + localIndex
 
                     ScoreNoteGlyphView(note: note, state: state(for: globalIndex), scale: scale)
-                        .frame(width: 48 * scale, height: 96 * scale)
-                        .offset(x: noteSlots[localIndex], y: staffTop + noteY(note) - 25 * scale)
+                        .frame(width: 42 * scale, height: 84 * scale)
+                        .offset(x: noteSlots[localIndex], y: staffTop + noteY(note) - 22 * scale)
                         .animation(.spring(response: 0.34, dampingFraction: 0.78), value: currentIndex)
                 }
             }
@@ -541,7 +674,7 @@ private struct ScoreStaffRowView: View {
         let highest = 79.0
         let lowest = 67.0
         let normalized = (Double(note.pitch.midi) - lowest) / (highest - lowest)
-        return CGFloat(28 - normalized * 56) * scale
+        return CGFloat(26 - normalized * 52) * scale
     }
 }
 
@@ -549,7 +682,7 @@ private struct StaffLinesView: View {
     let scale: CGFloat
 
     var body: some View {
-        VStack(spacing: 12 * scale) {
+        VStack(spacing: 10 * scale) {
             ForEach(0..<5, id: \.self) { _ in
                 Rectangle()
                     .fill(Color(red: 0.56, green: 0.66, blue: 0.61).opacity(0.52))
@@ -564,7 +697,7 @@ private struct TrebleClefView: View {
 
     var body: some View {
         Text("𝄞")
-            .font(.system(size: 64 * scale, weight: .regular, design: .serif))
+            .font(.system(size: 58 * scale, weight: .regular, design: .serif))
             .foregroundStyle(Color(red: 0.58, green: 0.48, blue: 0.68).opacity(0.55))
     }
 }
@@ -579,36 +712,36 @@ private struct ScoreNoteGlyphView: View {
             if note.duration != .whole {
                 Rectangle()
                     .fill(noteInk.opacity(state == .waiting ? 0.52 : 0.82))
-                    .frame(width: 3 * scale, height: stemHeight)
-                    .offset(x: 31 * scale, y: -stemHeight + 20 * scale)
+                    .frame(width: 2.3 * scale, height: stemHeight)
+                    .offset(x: 27 * scale, y: -stemHeight + 18 * scale)
             }
 
             Ellipse()
                 .fill(headFill)
                 .overlay(
                     Ellipse()
-                        .stroke(noteInk.opacity(0.82), lineWidth: note.duration == .whole ? 4 * scale : 0)
+                        .stroke(noteInk.opacity(0.82), lineWidth: note.duration == .whole ? 3.2 * scale : 0)
                 )
-                .frame(width: 31 * scale, height: 21 * scale)
+                .frame(width: 27 * scale, height: 18 * scale)
                 .rotationEffect(.degrees(-16))
-                .shadow(color: state == .active ? Color.black.opacity(0.22) : .clear, radius: 7)
+                .shadow(color: state == .active ? Color.black.opacity(0.18) : .clear, radius: 5)
 
             Text(note.pitch.shortName)
-                .font(.system(size: 11 * scale, weight: .bold))
+                .font(.system(size: 10 * scale, weight: .bold))
                 .foregroundStyle(Color(red: 0.33, green: 0.34, blue: 0.34))
-                .frame(width: 40 * scale)
-                .offset(x: -4 * scale, y: 34 * scale)
+                .frame(width: 34 * scale)
+                .offset(x: -3 * scale, y: 30 * scale)
         }
-        .scaleEffect(state == .active ? 1.18 : 1)
+        .scaleEffect(state == .active ? 1.08 : 1)
         .opacity(state == .waiting ? 0.55 : 1)
     }
 
     private var stemHeight: CGFloat {
         switch note.duration {
         case .quarter:
-            return 50 * scale
+            return 46 * scale
         case .half:
-            return 45 * scale
+            return 41 * scale
         case .whole:
             return 0
         }
@@ -876,8 +1009,19 @@ private struct BlackKeyView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
                 .fill(fill)
+                .overlay(alignment: .top) {
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(Color.white.opacity(0.16))
+                        .frame(height: 6)
+                        .padding(.horizontal, 2)
+                        .padding(.top, 2)
+                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .stroke(Color.white.opacity(0.14), lineWidth: 0.8)
+                )
                 .shadow(color: glow, radius: state == .idle ? 0 : 14)
 
             Text(pitch.name)
@@ -896,15 +1040,17 @@ private struct BlackKeyView: View {
         switch state {
         case .idle:
             colors = [
-                Color(red: 0.18, green: 0.18, blue: 0.27),
-                Color(red: 0.06, green: 0.06, blue: 0.10)
+                Color(red: 0.05, green: 0.05, blue: 0.05),
+                Color(red: 0.01, green: 0.01, blue: 0.01),
+                Color(red: 0.08, green: 0.08, blue: 0.08)
             ]
         case .next:
             colors = [pitch.stickerColor, pitch.stickerColor.opacity(0.72)]
         case .played:
             colors = [
-                Color(red: 0.18, green: 0.18, blue: 0.27),
-                Color(red: 0.06, green: 0.06, blue: 0.10)
+                Color(red: 0.05, green: 0.05, blue: 0.05),
+                Color(red: 0.01, green: 0.01, blue: 0.01),
+                Color(red: 0.08, green: 0.08, blue: 0.08)
             ]
         case .wrong:
             colors = [.red, Color(red: 0.50, green: 0.06, blue: 0.06)]
@@ -962,6 +1108,10 @@ private struct Pitch: Identifiable, Equatable {
     }
 
     var stickerColor: Color {
+        if name == "G5" {
+            return Color(red: 0.70, green: 0.68, blue: 0.29)
+        }
+
         switch shortName {
         case "C":
             return Color(red: 0.97, green: 0.86, blue: 0.15)
@@ -988,6 +1138,31 @@ private struct Pitch: Identifiable, Equatable {
             return .white
         default:
             return .black.opacity(0.82)
+        }
+    }
+
+    var carAssetName: String {
+        if name == "G5" {
+            return "CarOlive"
+        }
+
+        switch shortName {
+        case "C":
+            return "CarYellow"
+        case "D":
+            return "CarLightBlue"
+        case "E":
+            return "CarLightGreen"
+        case "F":
+            return "CarPink"
+        case "G":
+            return "CarRed"
+        case "A":
+            return "CarGreen"
+        case "B":
+            return "CarBlack"
+        default:
+            return "CarBlack"
         }
     }
 
