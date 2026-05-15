@@ -10,7 +10,6 @@ struct ContentView: View {
     @State private var wrongPitch: Pitch?
     @State private var isShowingBluetoothMIDI = false
     @State private var carFlight: CarFlight?
-    @State private var carFlightProgress = false
 
     private let song = HappyBirthdaySong.notes
 
@@ -96,12 +95,12 @@ struct ContentView: View {
                     flight: carFlight,
                     notes: song,
                     scoreHeight: scoreHeight,
-                    keyboardHeight: keyboardHeight,
-                    progress: carFlightProgress
+                    keyboardHeight: keyboardHeight
                 )
+                .id(carFlight.id)
                 .allowsHitTesting(false)
-                .transition(.opacity.combined(with: .scale(scale: 0.72)))
-                .zIndex(4)
+                .transition(.opacity)
+                .zIndex(20)
             }
         }
         .frame(maxWidth: 1180)
@@ -291,23 +290,15 @@ struct ContentView: View {
     private func launchCar(pitch: Pitch, noteIndex: Int) {
         let flight = CarFlight(pitch: pitch, noteIndex: noteIndex)
         carFlight = flight
-        carFlightProgress = false
 
-        DispatchQueue.main.async {
-            withAnimation(.interpolatingSpring(stiffness: 760, damping: 48)) {
-                carFlightProgress = true
-            }
-        }
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.46) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.82) {
             guard carFlight?.id == flight.id else {
                 return
             }
 
-            withAnimation(.easeOut(duration: 0.1)) {
+            withAnimation(.easeOut(duration: 0.14)) {
                 carFlight = nil
             }
-            carFlightProgress = false
         }
     }
 
@@ -327,7 +318,6 @@ struct ContentView: View {
             lastPressedPitch = nil
             wrongPitch = nil
             carFlight = nil
-            carFlightProgress = false
         }
     }
 }
@@ -403,7 +393,9 @@ private struct FlyingCarView: View {
     let notes: [SongNote]
     let scoreHeight: CGFloat
     let keyboardHeight: CGFloat
-    let progress: Bool
+
+    @State private var travel = 0.0
+    @State private var smoke = true
 
     private let titleHeight = 48.0
     private let promptHeight = 42.0
@@ -420,15 +412,48 @@ private struct FlyingCarView: View {
         GeometryReader { geometry in
             let start = startPoint(width: geometry.size.width)
             let finish = targetPoint(width: geometry.size.width)
-            let size = max(46.0, min(74.0, geometry.size.width / 14.5))
+            let size = max(82.0, min(132.0, geometry.size.width / 9.2))
+            let carPosition = interpolatedPoint(from: start, to: finish, progress: CGFloat(travel))
 
-            Image(flight.pitch.carAssetName)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .rotationEffect(.degrees(-90))
-                .shadow(color: .black.opacity(0.26), radius: 7, y: 4)
-                .position(progress ? finish : start)
+            ZStack {
+                Capsule()
+                    .fill(Color.black.opacity(0.68))
+                    .frame(width: geometry.size.width - 28, height: 10)
+                    .position(x: geometry.size.width / 2, y: start.y + size * 0.38)
+
+                ForEach(0..<3, id: \.self) { index in
+                    Circle()
+                        .fill(Color.white.opacity(smoke ? 0.52 : 0.0))
+                        .frame(width: size * (0.18 + CGFloat(index) * 0.08))
+                        .position(
+                            x: start.x - CGFloat(index + 1) * 17,
+                            y: start.y + CGFloat(index - 1) * 7
+                        )
+                }
+
+                Image(flight.pitch.carAssetName)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size, height: size)
+                    .rotationEffect(.degrees(-90))
+                    .shadow(color: .black.opacity(0.34), radius: 10, y: 6)
+                    .position(carPosition)
+                    .scaleEffect(travel >= 0.98 ? 0.82 : 1.0)
+            }
+            .onAppear {
+                travel = 0
+                smoke = true
+
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+                    withAnimation(.linear(duration: 0.34)) {
+                        travel = 1
+                    }
+
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        smoke = false
+                    }
+                }
+            }
         }
     }
 
@@ -456,7 +481,16 @@ private struct FlyingCarView: View {
         let whiteWidth = keyboardWidth / CGFloat(whitePitches.count)
         let x = pianoHorizontalPadding + CGFloat(keyIndex) * whiteWidth + whiteWidth / 2
         let keyboardTop = titleHeight + promptHeight + scoreHeight + pianoTopPadding + pianoLabelHeight + pianoLabelSpacing
-        let y = keyboardTop + keyboardHeight * 0.70
+        let y = keyboardTop - 13
+
+        return CGPoint(x: x, y: y)
+    }
+
+    private func interpolatedPoint(from start: CGPoint, to finish: CGPoint, progress: CGFloat) -> CGPoint {
+        let control = CGPoint(x: start.x, y: (start.y + finish.y) * 0.5)
+        let inverse = 1 - progress
+        let x = inverse * inverse * start.x + 2 * inverse * progress * control.x + progress * progress * finish.x
+        let y = inverse * inverse * start.y + 2 * inverse * progress * control.y + progress * progress * finish.y
 
         return CGPoint(x: x, y: y)
     }
