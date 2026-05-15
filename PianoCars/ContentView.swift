@@ -25,33 +25,18 @@ struct ContentView: View {
     }
 
     var body: some View {
-        VStack(spacing: 22) {
-            header
-
-            NoteTimelineView(notes: song, currentIndex: currentIndex)
-                .frame(maxWidth: 940)
-                .frame(height: 255)
-
-            PianoKeyboardView(
-                activePitch: expectedPitch,
-                playedPitch: lastPressedPitch,
-                wrongPitch: wrongPitch,
-                onTap: handleKeyboardTap
-            )
-            .frame(maxWidth: 940)
-            .frame(height: 190)
-
-            controls
-            midiStatus
-            installInfo
+        VStack(spacing: 14) {
+            lessonFrame
+            bottomControls
         }
-        .padding(32)
+        .padding(.horizontal, 30)
+        .padding(.vertical, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             LinearGradient(
                 colors: [
-                    Color(red: 0.05, green: 0.05, blue: 0.10),
-                    Color(red: 0.10, green: 0.08, blue: 0.16)
+                    Color(red: 0.08, green: 0.08, blue: 0.08),
+                    Color(red: 0.16, green: 0.15, blue: 0.13)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -74,36 +59,116 @@ struct ContentView: View {
         }
     }
 
-    private var header: some View {
-        VStack(spacing: 8) {
-            Text("Happy Birthday")
-                .font(.system(size: 42, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+    private var lessonFrame: some View {
+        VStack(spacing: 0) {
+            titleBar
+            lessonPrompt
 
-            Text(isComplete ? "Song complete" : "Next note: \(expectedPitch?.name ?? "--")")
-                .font(.title3.bold())
-                .foregroundStyle(isComplete ? .green : .orange)
+            NotebookScoreView(notes: song, currentIndex: currentIndex)
+                .frame(maxWidth: .infinity)
+                .frame(height: 525)
+
+            pianoDock
         }
+        .frame(maxWidth: 1040)
+        .background(Color(red: 0.94, green: 0.94, blue: 0.88))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.white.opacity(0.18), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.42), radius: 22, y: 12)
     }
 
-    private var controls: some View {
-        HStack(spacing: 14) {
+    private var titleBar: some View {
+        HStack(spacing: 16) {
+            Text("Happy Birthday to You")
+                .font(.headline.weight(.heavy))
+                .foregroundStyle(.white)
+
+            Spacer()
+
             Button {
                 advanceWithExpectedPitch()
             } label: {
                 Label(isComplete ? "Start Again" : "Move Notes", systemImage: isComplete ? "arrow.counterclockwise" : "arrow.right.circle.fill")
-                    .frame(minWidth: 150)
             }
             .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .controlSize(.small)
+            .tint(.orange)
 
             Button {
                 resetSong()
             } label: {
-                Label("Reset", systemImage: "backward.end.fill")
+                Image(systemName: "backward.end.fill")
             }
             .buttonStyle(.bordered)
-            .controlSize(.large)
+            .controlSize(.small)
+            .tint(.white)
+
+            PianoConnectionMenu(
+                status: midi.status,
+                isConnected: midi.isConnected,
+                sources: midi.sources,
+                onReconnect: midi.refreshAndConnect,
+                onBluetooth: {
+                    isShowingBluetoothMIDI = true
+                }
+            )
+        }
+        .padding(.horizontal, 18)
+        .frame(height: 48)
+        .background(Color(red: 0.17, green: 0.19, blue: 0.20))
+    }
+
+    private var lessonPrompt: some View {
+        HStack(spacing: 12) {
+            Text(isComplete ? "Song complete" : "Find this note")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(red: 0.57, green: 0.52, blue: 0.64))
+
+            Text(expectedPitch?.shortName ?? "--")
+                .font(.headline.monospaced().weight(.black))
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 28)
+                .background(isComplete ? Color.green : Color.blue)
+                .clipShape(Capsule())
+
+            Text(isComplete ? "Press Start Again" : "Finger 5    Play the glowing key")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(red: 0.66, green: 0.61, blue: 0.71))
+
+            Spacer()
+        }
+        .padding(.horizontal, 20)
+        .frame(height: 42)
+        .background(Color(red: 0.98, green: 0.95, blue: 1.0))
+    }
+
+    private var pianoDock: some View {
+        VStack(spacing: 6) {
+            Text("PIANO")
+                .font(.caption2.weight(.black))
+                .tracking(1.2)
+                .foregroundStyle(Color(red: 0.58, green: 0.55, blue: 0.48))
+
+            PianoKeyboardView(
+                activePitch: expectedPitch,
+                playedPitch: lastPressedPitch,
+                wrongPitch: wrongPitch,
+                onTap: handleKeyboardTap
+            )
+            .frame(height: 145)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+        .background(Color(red: 0.12, green: 0.12, blue: 0.12))
+    }
+
+    private var bottomControls: some View {
+        HStack(spacing: 14) {
+            midiStatus
 
             Button {
                 midi.refreshAndConnect()
@@ -111,7 +176,7 @@ struct ContentView: View {
                 Label("Refresh MIDI", systemImage: "arrow.clockwise")
             }
             .buttonStyle(.bordered)
-            .controlSize(.large)
+            .controlSize(.regular)
 
             Button {
                 isShowingBluetoothMIDI = true
@@ -119,9 +184,14 @@ struct ContentView: View {
                 Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right")
             }
             .buttonStyle(.bordered)
-            .controlSize(.large)
+            .controlSize(.regular)
+
+            Spacer()
+
+            installInfo
         }
-        .font(.headline)
+        .frame(maxWidth: 1040)
+        .font(.subheadline.weight(.semibold))
     }
 
     private var midiStatus: some View {
@@ -207,67 +277,146 @@ struct ContentView: View {
     }
 }
 
-private struct NoteTimelineView: View {
+private struct PianoConnectionMenu: View {
+    let status: String
+    let isConnected: Bool
+    let sources: [String]
+    let onReconnect: () -> Void
+    let onBluetooth: () -> Void
+
+    var body: some View {
+        Menu {
+            Button {
+                onReconnect()
+            } label: {
+                Label("Reconnect Piano", systemImage: "arrow.clockwise")
+            }
+
+            Button {
+                onBluetooth()
+            } label: {
+                Label("Bluetooth MIDI", systemImage: "dot.radiowaves.left.and.right")
+            }
+
+            Section("Sources") {
+                if sources.isEmpty {
+                    Text("No piano connected")
+                } else {
+                    ForEach(sources, id: \.self) { source in
+                        Label(source, systemImage: "pianokeys")
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(isConnected ? Color.green : Color.gray)
+                    .frame(width: 8, height: 8)
+
+                Text(isConnected ? "Piano Connected" : "Connect Piano")
+                    .font(.caption.weight(.bold))
+                    .lineLimit(1)
+
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.heavy))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 7)
+            .background(isConnected ? Color.green.opacity(0.85) : Color.gray.opacity(0.45))
+            .clipShape(Capsule())
+            .accessibilityLabel(status)
+        }
+    }
+}
+
+private struct NotebookScoreView: View {
     let notes: [SongNote]
     let currentIndex: Int
 
-    private let noteWidth: CGFloat = 78
-    private let noteSpacing: CGFloat = 14
+    private let rows = 4
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color(red: 0.11, green: 0.10, blue: 0.18))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .stroke(Color.white.opacity(0.08), lineWidth: 1)
-                    )
+            let groupedNotes = chunkedNotes()
+            let rowHeight = geometry.size.height / CGFloat(rows)
 
-                staffLines
+            ZStack(alignment: .topLeading) {
+                paperBackground
 
-                HStack(spacing: noteSpacing) {
-                    ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
-                        NoteGlyphView(
-                            note: note,
-                            state: state(for: index)
+                VStack(spacing: 0) {
+                    ForEach(0..<rows, id: \.self) { row in
+                        ScoreStaffRowView(
+                            notes: groupedNotes.indices.contains(row) ? groupedNotes[row] : [],
+                            globalStartIndex: startIndex(for: row),
+                            currentIndex: currentIndex
                         )
-                        .frame(width: noteWidth, height: 185)
+                        .frame(height: rowHeight)
                     }
                 }
-                .offset(x: timelineOffset(width: geometry.size.width))
-
-                playhead
             }
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
     }
 
-    private var staffLines: some View {
-        VStack(spacing: 18) {
-            ForEach(0..<5, id: \.self) { _ in
-                Rectangle()
-                    .fill(Color.white.opacity(0.16))
-                    .frame(height: 1)
-            }
-        }
-        .padding(.horizontal, 24)
+    private var paperBackground: some View {
+        Color(red: 0.95, green: 0.95, blue: 0.89)
+            .overlay(
+                VStack(spacing: 24) {
+                    ForEach(0..<16, id: \.self) { _ in
+                        Rectangle()
+                            .fill(Color(red: 0.82, green: 0.83, blue: 0.78).opacity(0.28))
+                            .frame(height: 1)
+                    }
+                }
+            )
     }
 
-    private var playhead: some View {
-        VStack(spacing: 0) {
-            Capsule()
-                .fill(Color.orange)
-                .frame(width: 6, height: 18)
-            Rectangle()
-                .fill(Color.orange.opacity(0.72))
-                .frame(width: 2)
-            Capsule()
-                .fill(Color.orange)
-                .frame(width: 10, height: 10)
+    private func chunkedNotes() -> [[SongNote]] {
+        let rowLengths = [6, 6, 8, 6]
+        var cursor = 0
+
+        return rowLengths.map { length in
+            let end = min(cursor + length, notes.count)
+            defer { cursor = end }
+            return Array(notes[cursor..<end])
         }
-        .padding(.vertical, 28)
-        .shadow(color: .orange.opacity(0.6), radius: 10)
+    }
+
+    private func startIndex(for row: Int) -> Int {
+        [0, 6, 12, 20][row]
+    }
+}
+
+private struct ScoreStaffRowView: View {
+    let notes: [SongNote]
+    let globalStartIndex: Int
+    let currentIndex: Int
+
+    var body: some View {
+        GeometryReader { geometry in
+            let staffTop = geometry.size.height * 0.34
+            let noteSlots = noteSlots(width: geometry.size.width)
+
+            ZStack(alignment: .topLeading) {
+                StaffLinesView()
+                    .frame(height: 62)
+                    .offset(x: 72, y: staffTop)
+                    .frame(width: geometry.size.width - 106, alignment: .leading)
+
+                TrebleClefView()
+                    .frame(width: 42, height: 78)
+                    .offset(x: 25, y: staffTop - 12)
+
+                ForEach(Array(notes.enumerated()), id: \.element.id) { localIndex, note in
+                    let globalIndex = globalStartIndex + localIndex
+
+                    ScoreNoteGlyphView(note: note, state: state(for: globalIndex))
+                        .frame(width: 48, height: 96)
+                        .offset(x: noteSlots[localIndex], y: staffTop + noteY(note) - 25)
+                        .animation(.spring(response: 0.34, dampingFraction: 0.78), value: currentIndex)
+                }
+            }
+        }
     }
 
     private func state(for index: Int) -> NoteGlyphState {
@@ -282,10 +431,104 @@ private struct NoteTimelineView: View {
         return .waiting
     }
 
-    private func timelineOffset(width: CGFloat) -> CGFloat {
-        let center = width / 2 - noteWidth / 2
-        let step = noteWidth + noteSpacing
-        return center - CGFloat(currentIndex) * step
+    private func noteSlots(width: CGFloat) -> [CGFloat] {
+        guard !notes.isEmpty else {
+            return []
+        }
+
+        let usableWidth = width - 155
+        let step = usableWidth / CGFloat(max(notes.count - 1, 1))
+
+        return notes.indices.map { index in
+            86 + CGFloat(index) * step
+        }
+    }
+
+    private func noteY(_ note: SongNote) -> CGFloat {
+        let highest = 79.0
+        let lowest = 67.0
+        let normalized = (Double(note.pitch.midi) - lowest) / (highest - lowest)
+        return CGFloat(28 - normalized * 56)
+    }
+}
+
+private struct StaffLinesView: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            ForEach(0..<5, id: \.self) { _ in
+                Rectangle()
+                    .fill(Color(red: 0.56, green: 0.66, blue: 0.61).opacity(0.52))
+                    .frame(height: 1)
+            }
+        }
+    }
+}
+
+private struct TrebleClefView: View {
+    var body: some View {
+        Text("𝄞")
+            .font(.system(size: 64, weight: .regular, design: .serif))
+            .foregroundStyle(Color(red: 0.58, green: 0.48, blue: 0.68).opacity(0.55))
+    }
+}
+
+private struct ScoreNoteGlyphView: View {
+    let note: SongNote
+    let state: NoteGlyphState
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if note.duration != .whole {
+                Rectangle()
+                    .fill(color.opacity(state == .waiting ? 0.75 : 1))
+                    .frame(width: 3, height: stemHeight)
+                    .offset(x: 31, y: -stemHeight + 20)
+            }
+
+            Ellipse()
+                .fill(headFill)
+                .overlay(
+                    Ellipse()
+                        .stroke(color, lineWidth: note.duration == .whole ? 4 : 0)
+                )
+                .frame(width: 31, height: 21)
+                .rotationEffect(.degrees(-16))
+                .shadow(color: state == .active ? color.opacity(0.62) : .clear, radius: 10)
+
+            Text(note.pitch.shortName)
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(Color(red: 0.33, green: 0.34, blue: 0.34))
+                .frame(width: 40)
+                .offset(x: -4, y: 34)
+        }
+        .scaleEffect(state == .active ? 1.18 : 1)
+        .opacity(state == .waiting ? 0.55 : 1)
+    }
+
+    private var stemHeight: CGFloat {
+        switch note.duration {
+        case .quarter:
+            return 50
+        case .half:
+            return 45
+        case .whole:
+            return 0
+        }
+    }
+
+    private var headFill: Color {
+        note.duration == .whole ? Color(red: 0.95, green: 0.95, blue: 0.89) : color
+    }
+
+    private var color: Color {
+        switch state {
+        case .waiting:
+            return Color(red: 0.27, green: 0.43, blue: 0.39)
+        case .active:
+            return .orange
+        case .played:
+            return Color(red: 0.30, green: 0.68, blue: 0.50)
+        }
     }
 }
 
@@ -602,6 +845,11 @@ private struct Pitch: Identifiable, Equatable {
 
     var id: String {
         name
+    }
+
+    var shortName: String {
+        name.replacingOccurrences(of: "4", with: "")
+            .replacingOccurrences(of: "5", with: "")
     }
 
     init(_ name: String, midi: Int) {
