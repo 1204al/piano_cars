@@ -129,9 +129,9 @@ struct ContentView: View {
 
             Text(expectedPitch?.shortName ?? "--")
                 .font(.headline.monospaced().weight(.black))
-                .foregroundStyle(.white)
+                .foregroundStyle(expectedPitch?.stickerTextColor ?? .white)
                 .frame(width: 38, height: 28)
-                .background(isComplete ? Color.green : Color.blue)
+                .background(isComplete ? Color.green : expectedPitch?.stickerColor ?? .blue)
                 .clipShape(Capsule())
 
             Text(isComplete ? "Press Start Again" : "Finger 5    Play the glowing key")
@@ -523,11 +523,11 @@ private struct ScoreNoteGlyphView: View {
     private var color: Color {
         switch state {
         case .waiting:
-            return Color(red: 0.27, green: 0.43, blue: 0.39)
+            return note.pitch.stickerColor.opacity(0.48)
         case .active:
-            return .orange
+            return note.pitch.stickerColor
         case .played:
-            return Color(red: 0.30, green: 0.68, blue: 0.50)
+            return note.pitch.stickerColor
         }
     }
 }
@@ -723,14 +723,22 @@ private struct WhiteKeyView: View {
                 .fill(fill)
                 .overlay(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .stroke(Color(red: 0.72, green: 0.68, blue: 0.60), lineWidth: 1)
+                        .stroke(borderColor, lineWidth: state == .next ? 3 : 1)
                 )
                 .shadow(color: glow, radius: state == .idle ? 0 : 12)
 
-            Text(pitch.name)
-                .font(.caption.bold())
-                .foregroundStyle(.black.opacity(0.42))
-                .padding(.bottom, 12)
+            VStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(pitch.stickerColor)
+                    .frame(width: 30, height: 19)
+                    .rotationEffect(.degrees(-8))
+                    .shadow(color: .black.opacity(0.18), radius: 1, y: 1)
+
+                Text(pitch.name)
+                    .font(.caption.bold())
+                    .foregroundStyle(textColor)
+            }
+            .padding(.bottom, 11)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .scaleEffect(y: state == .played ? 0.97 : 1, anchor: .top)
@@ -742,9 +750,9 @@ private struct WhiteKeyView: View {
         case .idle:
             return Color(red: 0.96, green: 0.93, blue: 0.87)
         case .next:
-            return .orange
+            return pitch.stickerColor.opacity(0.76)
         case .played:
-            return Color(red: 0.76, green: 0.69, blue: 0.99)
+            return pitch.stickerColor.opacity(0.48)
         case .wrong:
             return Color(red: 0.99, green: 0.65, blue: 0.65)
         }
@@ -753,13 +761,28 @@ private struct WhiteKeyView: View {
     private var glow: Color {
         switch state {
         case .next:
-            return .orange.opacity(0.65)
+            return pitch.stickerColor.opacity(0.68)
         case .played:
-            return .purple.opacity(0.58)
+            return pitch.stickerColor.opacity(0.50)
         case .wrong:
             return .red.opacity(0.55)
         case .idle:
             return .clear
+        }
+    }
+
+    private var borderColor: Color {
+        state == .next ? pitch.stickerColor : Color(red: 0.72, green: 0.68, blue: 0.60)
+    }
+
+    private var textColor: Color {
+        switch state {
+        case .next:
+            return pitch.stickerTextColor
+        case .wrong:
+            return Color(red: 0.30, green: 0.04, blue: 0.04)
+        case .idle, .played:
+            return .black.opacity(0.46)
         }
     }
 }
@@ -850,6 +873,36 @@ private struct Pitch: Identifiable, Equatable {
     var shortName: String {
         name.replacingOccurrences(of: "4", with: "")
             .replacingOccurrences(of: "5", with: "")
+    }
+
+    var stickerColor: Color {
+        switch shortName {
+        case "C":
+            return Color(red: 0.86, green: 0.14, blue: 0.16)
+        case "D":
+            return Color(red: 0.10, green: 0.56, blue: 0.42)
+        case "E":
+            return Color(red: 0.10, green: 0.10, blue: 0.10)
+        case "F":
+            return Color(red: 0.96, green: 0.83, blue: 0.08)
+        case "G":
+            return Color(red: 0.70, green: 0.80, blue: 0.92)
+        case "A":
+            return Color(red: 0.79, green: 0.85, blue: 0.70)
+        case "B":
+            return Color(red: 0.92, green: 0.68, blue: 0.67)
+        default:
+            return Color(red: 0.16, green: 0.16, blue: 0.16)
+        }
+    }
+
+    var stickerTextColor: Color {
+        switch shortName {
+        case "E":
+            return .white
+        default:
+            return .black.opacity(0.82)
+        }
     }
 
     init(_ name: String, midi: Int) {
