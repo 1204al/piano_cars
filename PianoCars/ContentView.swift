@@ -480,7 +480,7 @@ private struct ScoreNoteGlyphView: View {
         ZStack(alignment: .topLeading) {
             if note.duration != .whole {
                 Rectangle()
-                    .fill(color.opacity(state == .waiting ? 0.75 : 1))
+                    .fill(noteInk.opacity(state == .waiting ? 0.52 : 0.82))
                     .frame(width: 3, height: stemHeight)
                     .offset(x: 31, y: -stemHeight + 20)
             }
@@ -489,11 +489,11 @@ private struct ScoreNoteGlyphView: View {
                 .fill(headFill)
                 .overlay(
                     Ellipse()
-                        .stroke(color, lineWidth: note.duration == .whole ? 4 : 0)
+                        .stroke(noteInk.opacity(0.82), lineWidth: note.duration == .whole ? 4 : 0)
                 )
                 .frame(width: 31, height: 21)
                 .rotationEffect(.degrees(-16))
-                .shadow(color: state == .active ? color.opacity(0.62) : .clear, radius: 10)
+                .shadow(color: state == .active ? Color.black.opacity(0.22) : .clear, radius: 7)
 
             Text(note.pitch.shortName)
                 .font(.caption2.weight(.bold))
@@ -517,18 +517,11 @@ private struct ScoreNoteGlyphView: View {
     }
 
     private var headFill: Color {
-        note.duration == .whole ? Color(red: 0.95, green: 0.95, blue: 0.89) : color
+        note.duration == .whole ? Color(red: 0.95, green: 0.95, blue: 0.89) : noteInk
     }
 
-    private var color: Color {
-        switch state {
-        case .waiting:
-            return note.pitch.stickerColor.opacity(0.48)
-        case .active:
-            return note.pitch.stickerColor
-        case .played:
-            return note.pitch.stickerColor
-        }
+    private var noteInk: Color {
+        Color(red: 0.18, green: 0.22, blue: 0.22)
     }
 }
 
@@ -727,17 +720,9 @@ private struct WhiteKeyView: View {
                 )
                 .shadow(color: glow, radius: state == .idle ? 0 : 12)
 
-            VStack(spacing: 8) {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(pitch.stickerColor)
-                    .frame(width: 30, height: 19)
-                    .rotationEffect(.degrees(-8))
-                    .shadow(color: .black.opacity(0.18), radius: 1, y: 1)
-
-                Text(pitch.name)
-                    .font(.caption.bold())
-                    .foregroundStyle(textColor)
-            }
+            Text(pitch.name)
+                .font(.caption.bold())
+                .foregroundStyle(textColor)
             .padding(.bottom, 11)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -750,9 +735,9 @@ private struct WhiteKeyView: View {
         case .idle:
             return Color(red: 0.96, green: 0.93, blue: 0.87)
         case .next:
-            return pitch.stickerColor.opacity(0.76)
+            return pitch.stickerColor
         case .played:
-            return pitch.stickerColor.opacity(0.48)
+            return Color(red: 0.96, green: 0.93, blue: 0.87)
         case .wrong:
             return Color(red: 0.99, green: 0.65, blue: 0.65)
         }
@@ -761,9 +746,9 @@ private struct WhiteKeyView: View {
     private var glow: Color {
         switch state {
         case .next:
-            return pitch.stickerColor.opacity(0.68)
+            return pitch.stickerColor.opacity(0.72)
         case .played:
-            return pitch.stickerColor.opacity(0.50)
+            return .clear
         case .wrong:
             return .red.opacity(0.55)
         case .idle:
@@ -817,9 +802,12 @@ private struct BlackKeyView: View {
                 Color(red: 0.06, green: 0.06, blue: 0.10)
             ]
         case .next:
-            colors = [.orange, Color(red: 0.72, green: 0.31, blue: 0.04)]
+            colors = [pitch.stickerColor, pitch.stickerColor.opacity(0.72)]
         case .played:
-            colors = [.purple, Color(red: 0.34, green: 0.13, blue: 0.72)]
+            colors = [
+                Color(red: 0.18, green: 0.18, blue: 0.27),
+                Color(red: 0.06, green: 0.06, blue: 0.10)
+            ]
         case .wrong:
             colors = [.red, Color(red: 0.50, green: 0.06, blue: 0.06)]
         }
@@ -830,9 +818,9 @@ private struct BlackKeyView: View {
     private var glow: Color {
         switch state {
         case .next:
-            return .orange.opacity(0.75)
+            return pitch.stickerColor.opacity(0.75)
         case .played:
-            return .purple.opacity(0.7)
+            return .clear
         case .wrong:
             return .red.opacity(0.65)
         case .idle:
