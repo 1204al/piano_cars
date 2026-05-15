@@ -5,14 +5,44 @@ import UIKit
 
 struct ContentView: View {
     @StateObject private var midi = MIDIKeyboardMonitor()
+    @State private var currentIndex = 0
+    @State private var lastPressedPitch: Pitch?
+    @State private var wrongPitch: Pitch?
     @State private var isShowingBluetoothMIDI = false
 
+    private let song = HappyBirthdaySong.notes
+
+    private var expectedPitch: Pitch? {
+        guard currentIndex < song.count else {
+            return nil
+        }
+
+        return song[currentIndex].pitch
+    }
+
+    private var isComplete: Bool {
+        currentIndex >= song.count
+    }
+
     var body: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 22) {
             header
-            dashboard
-            sourceList
+
+            NoteTimelineView(notes: song, currentIndex: currentIndex)
+                .frame(maxWidth: 940)
+                .frame(height: 255)
+
+            PianoKeyboardView(
+                activePitch: expectedPitch,
+                playedPitch: lastPressedPitch,
+                wrongPitch: wrongPitch,
+                onTap: handleKeyboardTap
+            )
+            .frame(maxWidth: 940)
+            .frame(height: 190)
+
             controls
+            midiStatus
             installInfo
         }
         .padding(32)
@@ -20,8 +50,8 @@ struct ContentView: View {
         .background(
             LinearGradient(
                 colors: [
-                    Color(red: 0.04, green: 0.07, blue: 0.08),
-                    Color(red: 0.10, green: 0.13, blue: 0.15)
+                    Color(red: 0.05, green: 0.05, blue: 0.10),
+                    Color(red: 0.10, green: 0.08, blue: 0.16)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -29,6 +59,13 @@ struct ContentView: View {
         )
         .onAppear {
             midi.start()
+        }
+        .onChange(of: midi.noteTrigger) { _, _ in
+            guard let midiNote = midi.lastMIDINote else {
+                return
+            }
+
+            handleMIDI(note: midiNote)
         }
         .sheet(isPresented: $isShowingBluetoothMIDI, onDismiss: {
             midi.refreshAndConnect()
@@ -39,105 +76,66 @@ struct ContentView: View {
 
     private var header: some View {
         VStack(spacing: 8) {
-            Text("Piano Cars")
-                .font(.largeTitle.bold())
+            Text("Happy Birthday")
+                .font(.system(size: 42, weight: .black, design: .rounded))
                 .foregroundStyle(.white)
 
-            Text(midi.status)
-                .font(.headline)
-                .foregroundStyle(midi.isConnected ? .green : .secondary)
-                .multilineTextAlignment(.center)
+            Text(isComplete ? "Song complete" : "Next note: \(expectedPitch?.name ?? "--")")
+                .font(.title3.bold())
+                .foregroundStyle(isComplete ? .green : .orange)
         }
-    }
-
-    private var dashboard: some View {
-        HStack(spacing: 20) {
-            noteDisplay
-            RaceTrackView(cars: midi.cars)
-        }
-        .frame(maxWidth: 880)
-    }
-
-    private var noteDisplay: some View {
-        VStack(spacing: 16) {
-            Text(midi.lastNoteName)
-                .font(.system(size: 88, weight: .black, design: .rounded))
-                .minimumScaleFactor(0.45)
-                .lineLimit(1)
-                .foregroundStyle(.white)
-
-            Text(midi.lastNoteDetails)
-                .font(.title3.monospaced())
-                .foregroundStyle(.secondary)
-
-            HStack(spacing: 12) {
-                StatPill(title: "Lane", value: midi.lastLane)
-                StatPill(title: "Cars", value: "\(midi.carCount)")
-            }
-        }
-        .padding(24)
-        .frame(width: 300)
-        .frame(minHeight: 290)
-        .background(PanelBackground())
-    }
-
-    private var sourceList: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Connected MIDI Sources")
-                .font(.headline)
-                .foregroundStyle(.white)
-
-            if midi.sources.isEmpty {
-                Text("No MIDI keyboard found. Connect a USB or Bluetooth MIDI keyboard, then tap Refresh.")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(midi.sources, id: \.self) { source in
-                    HStack {
-                        Image(systemName: "pianokeys")
-                        Text(source)
-                        Spacer()
-                    }
-                    .font(.body)
-                    .foregroundStyle(.white)
-                }
-            }
-        }
-        .padding(20)
-        .frame(maxWidth: 880, alignment: .leading)
-        .background(PanelBackground())
     }
 
     private var controls: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 14) {
+            Button {
+                advanceWithExpectedPitch()
+            } label: {
+                Label(isComplete ? "Start Again" : "Move Notes", systemImage: isComplete ? "arrow.counterclockwise" : "arrow.right.circle.fill")
+                    .frame(minWidth: 150)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+
+            Button {
+                resetSong()
+            } label: {
+                Label("Reset", systemImage: "backward.end.fill")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+
             Button {
                 midi.refreshAndConnect()
             } label: {
-                Label("Refresh", systemImage: "arrow.clockwise")
-            }
-            .buttonStyle(.borderedProminent)
-
-            Button {
-                midi.clearLastNote()
-            } label: {
-                Label("Clear", systemImage: "xmark.circle")
+                Label("Refresh MIDI", systemImage: "arrow.clockwise")
             }
             .buttonStyle(.bordered)
-
-            Button {
-                midi.simulateNote()
-            } label: {
-                Label("Test Drive", systemImage: "car.fill")
-            }
-            .buttonStyle(.bordered)
+            .controlSize(.large)
 
             Button {
                 isShowingBluetoothMIDI = true
             } label: {
-                Label("Bluetooth MIDI", systemImage: "dot.radiowaves.left.and.right")
+                Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right")
             }
             .buttonStyle(.bordered)
+            .controlSize(.large)
         }
-        .font(.title3)
+        .font(.headline)
+    }
+
+    private var midiStatus: some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(midi.isConnected ? .green : .gray)
+                .frame(width: 9, height: 9)
+
+            Text(midi.status)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .font(.subheadline)
     }
 
     private var installInfo: some View {
@@ -145,146 +143,513 @@ struct ContentView: View {
             .font(.footnote.monospaced())
             .foregroundStyle(.secondary)
     }
-}
 
-private struct PanelBackground: View {
-    var body: some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Color(red: 0.11, green: 0.14, blue: 0.16))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(Color.white.opacity(0.08), lineWidth: 1)
-            )
-    }
-}
-
-private struct StatPill: View {
-    let title: String
-    let value: String
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Text(title.uppercased())
-                .font(.caption2.bold())
-                .foregroundStyle(.secondary)
-
-            Text(value)
-                .font(.headline.monospacedDigit())
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.65)
+    private func advanceWithExpectedPitch() {
+        if isComplete {
+            resetSong()
+            return
         }
-        .frame(width: 96, height: 56)
-        .background(Color.black.opacity(0.18))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-    }
-}
 
-private struct RaceTrackView: View {
-    let cars: [PianoCar]
-
-    var body: some View {
-        VStack(spacing: 14) {
-            HStack {
-                Label("Live track", systemImage: "flag.checkered")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                Spacer()
-            }
-
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color(red: 0.07, green: 0.09, blue: 0.09))
-
-                VStack(spacing: 0) {
-                    ForEach(0..<4, id: \.self) { lane in
-                        LaneView(lane: lane, cars: cars.filter { $0.lane == lane })
-                    }
-                }
-                .padding(.vertical, 10)
-            }
-            .frame(height: 236)
+        guard let expectedPitch else {
+            return
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, minHeight: 290)
-        .background(PanelBackground())
+
+        advance(playedPitch: expectedPitch)
+    }
+
+    private func handleKeyboardTap(_ pitch: Pitch) {
+        guard !isComplete else {
+            resetSong()
+            return
+        }
+
+        guard pitch == expectedPitch else {
+            showWrongPitch(pitch)
+            return
+        }
+
+        advance(playedPitch: pitch)
+    }
+
+    private func handleMIDI(note: Int) {
+        guard let pitch = Pitch(midi: note) else {
+            return
+        }
+
+        handleKeyboardTap(pitch)
+    }
+
+    private func advance(playedPitch: Pitch) {
+        wrongPitch = nil
+
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+            lastPressedPitch = playedPitch
+            currentIndex += 1
+        }
+    }
+
+    private func showWrongPitch(_ pitch: Pitch) {
+        wrongPitch = pitch
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+            if wrongPitch == pitch {
+                wrongPitch = nil
+            }
+        }
+    }
+
+    private func resetSong() {
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
+            currentIndex = 0
+            lastPressedPitch = nil
+            wrongPitch = nil
+        }
     }
 }
 
-private struct LaneView: View {
-    let lane: Int
-    let cars: [PianoCar]
+private struct NoteTimelineView: View {
+    let notes: [SongNote]
+    let currentIndex: Int
+
+    private let noteWidth: CGFloat = 78
+    private let noteSpacing: CGFloat = 14
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                laneStripe
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color(red: 0.11, green: 0.10, blue: 0.18))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                    )
 
-                ForEach(cars) { car in
-                    CarView(car: car)
-                        .frame(width: 62, height: 34)
-                        .offset(x: carXPosition(car, width: geometry.size.width), y: laneYOffset(for: car))
+                staffLines
+
+                HStack(spacing: noteSpacing) {
+                    ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
+                        NoteGlyphView(
+                            note: note,
+                            state: state(for: index)
+                        )
+                        .frame(width: noteWidth, height: 185)
+                    }
                 }
+                .offset(x: timelineOffset(width: geometry.size.width))
+
+                playhead
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+    }
+
+    private var staffLines: some View {
+        VStack(spacing: 18) {
+            ForEach(0..<5, id: \.self) { _ in
+                Rectangle()
+                    .fill(Color.white.opacity(0.16))
+                    .frame(height: 1)
             }
         }
-        .frame(height: 54)
+        .padding(.horizontal, 24)
     }
 
-    private var laneStripe: some View {
+    private var playhead: some View {
         VStack(spacing: 0) {
+            Capsule()
+                .fill(Color.orange)
+                .frame(width: 6, height: 18)
             Rectangle()
-                .fill(Color.white.opacity(0.08))
-                .frame(height: 1)
-            Spacer()
-            Rectangle()
-                .fill(Color.white.opacity(0.05))
-                .frame(height: 1)
+                .fill(Color.orange.opacity(0.72))
+                .frame(width: 2)
+            Capsule()
+                .fill(Color.orange)
+                .frame(width: 10, height: 10)
         }
-        .padding(.horizontal, 8)
+        .padding(.vertical, 28)
+        .shadow(color: .orange.opacity(0.6), radius: 10)
     }
 
-    private func carXPosition(_ car: PianoCar, width: CGFloat) -> CGFloat {
-        guard width > 70 else {
-            return 8
+    private func state(for index: Int) -> NoteGlyphState {
+        if index < currentIndex {
+            return .played
         }
 
-        let normalized = CGFloat((car.note % 24)) / 23.0
-        return 8 + normalized * (width - 78)
+        if index == currentIndex {
+            return .active
+        }
+
+        return .waiting
     }
 
-    private func laneYOffset(for car: PianoCar) -> CGFloat {
-        CGFloat((car.note + lane) % 3 - 1) * 4
+    private func timelineOffset(width: CGFloat) -> CGFloat {
+        let center = width / 2 - noteWidth / 2
+        let step = noteWidth + noteSpacing
+        return center - CGFloat(currentIndex) * step
     }
 }
 
-private struct CarView: View {
-    let car: PianoCar
+private enum NoteGlyphState {
+    case waiting
+    case active
+    case played
+}
+
+private struct NoteGlyphView: View {
+    let note: SongNote
+    let state: NoteGlyphState
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(car.color)
-                .frame(width: 52, height: 22)
-                .overlay(alignment: .topTrailing) {
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(.white.opacity(0.35))
-                        .frame(width: 20, height: 9)
-                        .padding(.top, 4)
-                        .padding(.trailing, 10)
+            noteStem
+            noteHead
+            noteName
+        }
+        .opacity(state == .waiting ? 0.58 : 1)
+        .scaleEffect(state == .active ? 1.08 : 1)
+    }
+
+    private var noteStem: some View {
+        Rectangle()
+            .fill(color.opacity(state == .waiting ? 0.6 : 1))
+            .frame(width: 4, height: stemHeight)
+            .offset(x: 17, y: noteY - stemHeight / 2 + 4)
+    }
+
+    private var noteHead: some View {
+        Ellipse()
+            .fill(headFill)
+            .overlay(
+                Ellipse()
+                    .stroke(color, lineWidth: note.duration == .whole ? 5 : 0)
+            )
+            .frame(width: 42, height: 31)
+            .rotationEffect(.degrees(-18))
+            .offset(y: noteY)
+            .shadow(color: state == .active ? color.opacity(0.75) : .clear, radius: 14)
+    }
+
+    private var noteName: some View {
+        Text(note.pitch.name)
+            .font(.headline.monospaced())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(color.opacity(state == .active ? 0.95 : 0.28))
+            .clipShape(Capsule())
+            .offset(y: 83)
+    }
+
+    private var noteY: CGFloat {
+        let highest = 79.0
+        let lowest = 67.0
+        let normalized = (Double(note.pitch.midi) - lowest) / (highest - lowest)
+        return CGFloat(52 - normalized * 94)
+    }
+
+    private var stemHeight: CGFloat {
+        switch note.duration {
+        case .quarter:
+            return 70
+        case .half:
+            return 62
+        case .whole:
+            return 0
+        }
+    }
+
+    private var headFill: Color {
+        note.duration == .whole ? Color(red: 0.11, green: 0.10, blue: 0.18) : color
+    }
+
+    private var color: Color {
+        switch state {
+        case .waiting:
+            return Color.white.opacity(0.55)
+        case .active:
+            return .orange
+        case .played:
+            return .green
+        }
+    }
+}
+
+private struct PianoKeyboardView: View {
+    let activePitch: Pitch?
+    let playedPitch: Pitch?
+    let wrongPitch: Pitch?
+    let onTap: (Pitch) -> Void
+
+    private let whitePitches: [Pitch] = [
+        Pitch("C4", midi: 60),
+        Pitch("D4", midi: 62),
+        Pitch("E4", midi: 64),
+        Pitch("F4", midi: 65),
+        Pitch("G4", midi: 67),
+        Pitch("A4", midi: 69),
+        Pitch("B4", midi: 71),
+        Pitch("C5", midi: 72),
+        Pitch("D5", midi: 74),
+        Pitch("E5", midi: 76),
+        Pitch("F5", midi: 77),
+        Pitch("G5", midi: 79)
+    ]
+
+    private let blackKeys: [BlackKey] = [
+        BlackKey(pitch: Pitch("C#4", midi: 61), afterWhiteIndex: 0),
+        BlackKey(pitch: Pitch("D#4", midi: 63), afterWhiteIndex: 1),
+        BlackKey(pitch: Pitch("F#4", midi: 66), afterWhiteIndex: 3),
+        BlackKey(pitch: Pitch("G#4", midi: 68), afterWhiteIndex: 4),
+        BlackKey(pitch: Pitch("A#4", midi: 70), afterWhiteIndex: 5),
+        BlackKey(pitch: Pitch("C#5", midi: 73), afterWhiteIndex: 7),
+        BlackKey(pitch: Pitch("D#5", midi: 75), afterWhiteIndex: 8),
+        BlackKey(pitch: Pitch("F#5", midi: 78), afterWhiteIndex: 10)
+    ]
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .topLeading) {
+                HStack(spacing: 0) {
+                    ForEach(whitePitches) { pitch in
+                        Button {
+                            onTap(pitch)
+                        } label: {
+                            WhiteKeyView(pitch: pitch, state: keyState(for: pitch))
+                        }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
 
-            HStack(spacing: 24) {
-                Circle()
-                    .fill(.black)
-                Circle()
-                    .fill(.black)
+                ForEach(blackKeys) { key in
+                    Button {
+                        onTap(key.pitch)
+                    } label: {
+                        BlackKeyView(pitch: key.pitch, state: keyState(for: key.pitch))
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: blackKeyWidth(in: geometry.size.width), height: geometry.size.height * 0.62)
+                    .offset(x: blackKeyX(key, width: geometry.size.width))
+                }
             }
-            .frame(width: 48, height: 8)
-            .offset(y: 13)
         }
-        .shadow(color: car.color.opacity(0.35), radius: 8, y: 3)
-        .transition(.scale.combined(with: .opacity))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
     }
+
+    private func keyState(for pitch: Pitch) -> PianoKeyState {
+        if pitch == wrongPitch {
+            return .wrong
+        }
+
+        if pitch == playedPitch {
+            return .played
+        }
+
+        if pitch == activePitch {
+            return .next
+        }
+
+        return .idle
+    }
+
+    private func blackKeyWidth(in width: CGFloat) -> CGFloat {
+        width / CGFloat(whitePitches.count) * 0.62
+    }
+
+    private func blackKeyX(_ key: BlackKey, width: CGFloat) -> CGFloat {
+        let whiteWidth = width / CGFloat(whitePitches.count)
+        return (CGFloat(key.afterWhiteIndex) + 1) * whiteWidth - blackKeyWidth(in: width) / 2
+    }
+}
+
+private enum PianoKeyState {
+    case idle
+    case next
+    case played
+    case wrong
+}
+
+private struct WhiteKeyView: View {
+    let pitch: Pitch
+    let state: PianoKeyState
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(fill)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .stroke(Color(red: 0.72, green: 0.68, blue: 0.60), lineWidth: 1)
+                )
+                .shadow(color: glow, radius: state == .idle ? 0 : 12)
+
+            Text(pitch.name)
+                .font(.caption.bold())
+                .foregroundStyle(.black.opacity(0.42))
+                .padding(.bottom, 12)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scaleEffect(y: state == .played ? 0.97 : 1, anchor: .top)
+        .animation(.spring(response: 0.24, dampingFraction: 0.7), value: state)
+    }
+
+    private var fill: Color {
+        switch state {
+        case .idle:
+            return Color(red: 0.96, green: 0.93, blue: 0.87)
+        case .next:
+            return .orange
+        case .played:
+            return Color(red: 0.76, green: 0.69, blue: 0.99)
+        case .wrong:
+            return Color(red: 0.99, green: 0.65, blue: 0.65)
+        }
+    }
+
+    private var glow: Color {
+        switch state {
+        case .next:
+            return .orange.opacity(0.65)
+        case .played:
+            return .purple.opacity(0.58)
+        case .wrong:
+            return .red.opacity(0.55)
+        case .idle:
+            return .clear
+        }
+    }
+}
+
+private struct BlackKeyView: View {
+    let pitch: Pitch
+    let state: PianoKeyState
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(fill)
+                .shadow(color: glow, radius: state == .idle ? 0 : 14)
+
+            Text(pitch.name)
+                .font(.caption2.bold())
+                .foregroundStyle(.white.opacity(0.72))
+                .padding(.bottom, 9)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scaleEffect(y: state == .played ? 0.96 : 1, anchor: .top)
+        .animation(.spring(response: 0.24, dampingFraction: 0.7), value: state)
+    }
+
+    private var fill: LinearGradient {
+        let colors: [Color]
+
+        switch state {
+        case .idle:
+            colors = [
+                Color(red: 0.18, green: 0.18, blue: 0.27),
+                Color(red: 0.06, green: 0.06, blue: 0.10)
+            ]
+        case .next:
+            colors = [.orange, Color(red: 0.72, green: 0.31, blue: 0.04)]
+        case .played:
+            colors = [.purple, Color(red: 0.34, green: 0.13, blue: 0.72)]
+        case .wrong:
+            colors = [.red, Color(red: 0.50, green: 0.06, blue: 0.06)]
+        }
+
+        return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
+    }
+
+    private var glow: Color {
+        switch state {
+        case .next:
+            return .orange.opacity(0.75)
+        case .played:
+            return .purple.opacity(0.7)
+        case .wrong:
+            return .red.opacity(0.65)
+        case .idle:
+            return .clear
+        }
+    }
+}
+
+private struct BlackKey: Identifiable {
+    let pitch: Pitch
+    let afterWhiteIndex: Int
+
+    var id: String {
+        pitch.name
+    }
+}
+
+private struct SongNote: Identifiable {
+    let id = UUID()
+    let pitch: Pitch
+    let duration: NoteDuration
+}
+
+private enum NoteDuration {
+    case quarter
+    case half
+    case whole
+}
+
+private struct Pitch: Identifiable, Equatable {
+    let name: String
+    let midi: Int
+
+    var id: String {
+        name
+    }
+
+    init(_ name: String, midi: Int) {
+        self.name = name
+        self.midi = midi
+    }
+
+    init?(midi: Int) {
+        guard (0...127).contains(midi) else {
+            return nil
+        }
+
+        let noteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+        let octave = midi / 12 - 1
+        self.name = "\(noteNames[midi % 12])\(octave)"
+        self.midi = midi
+    }
+}
+
+private enum HappyBirthdaySong {
+    static let notes: [SongNote] = [
+        SongNote(pitch: Pitch("G4", midi: 67), duration: .quarter),
+        SongNote(pitch: Pitch("G4", midi: 67), duration: .quarter),
+        SongNote(pitch: Pitch("A4", midi: 69), duration: .half),
+        SongNote(pitch: Pitch("G4", midi: 67), duration: .half),
+        SongNote(pitch: Pitch("C5", midi: 72), duration: .half),
+        SongNote(pitch: Pitch("B4", midi: 71), duration: .whole),
+        SongNote(pitch: Pitch("G4", midi: 67), duration: .quarter),
+        SongNote(pitch: Pitch("G4", midi: 67), duration: .quarter),
+        SongNote(pitch: Pitch("A4", midi: 69), duration: .half),
+        SongNote(pitch: Pitch("G4", midi: 67), duration: .half),
+        SongNote(pitch: Pitch("D5", midi: 74), duration: .half),
+        SongNote(pitch: Pitch("C5", midi: 72), duration: .whole),
+        SongNote(pitch: Pitch("G4", midi: 67), duration: .quarter),
+        SongNote(pitch: Pitch("G4", midi: 67), duration: .quarter),
+        SongNote(pitch: Pitch("G5", midi: 79), duration: .half),
+        SongNote(pitch: Pitch("E5", midi: 76), duration: .half),
+        SongNote(pitch: Pitch("C5", midi: 72), duration: .quarter),
+        SongNote(pitch: Pitch("B4", midi: 71), duration: .quarter),
+        SongNote(pitch: Pitch("A4", midi: 69), duration: .half),
+        SongNote(pitch: Pitch("A4", midi: 69), duration: .half),
+        SongNote(pitch: Pitch("F5", midi: 77), duration: .quarter),
+        SongNote(pitch: Pitch("F5", midi: 77), duration: .quarter),
+        SongNote(pitch: Pitch("E5", midi: 76), duration: .half),
+        SongNote(pitch: Pitch("C5", midi: 72), duration: .half),
+        SongNote(pitch: Pitch("D5", midi: 74), duration: .half),
+        SongNote(pitch: Pitch("C5", midi: 72), duration: .whole)
+    ]
 }
 
 enum AppBuildInfo {
@@ -301,38 +666,16 @@ struct BluetoothMIDIConnectionView: UIViewControllerRepresentable {
     }
 }
 
-struct PianoCar: Identifiable {
-    let id = UUID()
-    let note: Int
-    let lane: Int
-    let color: Color
-}
-
 final class MIDIKeyboardMonitor: ObservableObject {
     @Published var sources: [String] = []
     @Published var status = "Tap Refresh after connecting your MIDI keyboard."
-    @Published var lastNoteName = "--"
-    @Published var lastNoteDetails = "Waiting for Note On"
-    @Published var lastLane = "--"
     @Published var isConnected = false
-    @Published var cars: [PianoCar] = []
-
-    var carCount: Int {
-        cars.count
-    }
+    @Published var lastMIDINote: Int?
+    @Published var noteTrigger = 0
 
     private var client = MIDIClientRef()
     private var inputPort = MIDIPortRef()
     private var connectedSources: Set<MIDIUniqueID> = []
-    private var simulatedNoteIndex = 0
-    private let simulatedNotes = [48, 52, 55, 59, 60, 64, 67, 71, 72]
-    private let laneNames = ["Cruise", "Pulse", "Glide", "Boost"]
-    private let carColors = [
-        Color(red: 0.96, green: 0.33, blue: 0.25),
-        Color(red: 0.20, green: 0.68, blue: 0.96),
-        Color(red: 0.98, green: 0.72, blue: 0.25),
-        Color(red: 0.35, green: 0.84, blue: 0.54)
-    ]
 
     func start() {
         guard client == 0 else {
@@ -386,21 +729,6 @@ final class MIDIKeyboardMonitor: ObservableObject {
             : "Listening to \(sourceCount) MIDI source\(sourceCount == 1 ? "" : "s")."
     }
 
-    func clearLastNote() {
-        withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
-            lastNoteName = "--"
-            lastNoteDetails = "Waiting for Note On"
-            lastLane = "--"
-            cars.removeAll()
-        }
-    }
-
-    func simulateNote() {
-        let note = simulatedNotes[simulatedNoteIndex % simulatedNotes.count]
-        simulatedNoteIndex += 1
-        publishNoteOn(note: note, velocity: 96, channel: 1)
-    }
-
     fileprivate func handle(packetList: UnsafePointer<MIDIPacketList>) {
         var packet = packetList.pointee.packet
 
@@ -438,7 +766,6 @@ final class MIDIKeyboardMonitor: ObservableObject {
             }
 
             let messageType = statusByte & 0xF0
-            let channel = Int(statusByte & 0x0F) + 1
 
             guard index + 2 < bytes.count else {
                 return
@@ -448,45 +775,18 @@ final class MIDIKeyboardMonitor: ObservableObject {
             let velocity = Int(bytes[index + 2])
 
             if messageType == 0x90, velocity > 0 {
-                publishNoteOn(note: note, velocity: velocity, channel: channel)
-            } else if messageType == 0x80 || (messageType == 0x90 && velocity == 0) {
-                publishNoteOff(note: note, channel: channel)
+                publishNoteOn(note: note)
             }
 
             index += 3
         }
     }
 
-    private func publishNoteOn(note: Int, velocity: Int, channel: Int) {
+    private func publishNoteOn(note: Int) {
         DispatchQueue.main.async {
-            let lane = note % 4
-            let car = PianoCar(note: note, lane: lane, color: self.carColors[lane])
-
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
-                self.lastNoteName = Self.noteName(for: note)
-                self.lastNoteDetails = "Note \(note) | Velocity \(velocity) | Ch \(channel)"
-                self.lastLane = self.laneNames[lane]
-                self.status = "Car launched from \(self.laneNames[lane])."
-                self.cars.append(car)
-
-                if self.cars.count > 16 {
-                    self.cars.removeFirst(self.cars.count - 16)
-                }
-            }
+            self.lastMIDINote = note
+            self.noteTrigger += 1
         }
-    }
-
-    private func publishNoteOff(note: Int, channel: Int) {
-        DispatchQueue.main.async {
-            self.lastNoteDetails = "Released \(Self.noteName(for: note)) | Ch \(channel)"
-        }
-    }
-
-    private static func noteName(for midiNote: Int) -> String {
-        let names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
-        let name = names[midiNote % 12]
-        let octave = midiNote / 12 - 1
-        return "\(name)\(octave)"
     }
 
     private static func name(for endpoint: MIDIEndpointRef) -> String {
