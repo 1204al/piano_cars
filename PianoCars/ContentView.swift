@@ -866,19 +866,19 @@ private struct Pitch: Identifiable, Equatable {
     var stickerColor: Color {
         switch shortName {
         case "C":
-            return Color(red: 0.86, green: 0.14, blue: 0.16)
-        case "D":
-            return Color(red: 0.10, green: 0.56, blue: 0.42)
-        case "E":
-            return Color(red: 0.10, green: 0.10, blue: 0.10)
-        case "F":
             return Color(red: 0.96, green: 0.83, blue: 0.08)
-        case "G":
+        case "D":
             return Color(red: 0.70, green: 0.80, blue: 0.92)
-        case "A":
+        case "E":
             return Color(red: 0.79, green: 0.85, blue: 0.70)
-        case "B":
+        case "F":
             return Color(red: 0.92, green: 0.68, blue: 0.67)
+        case "G":
+            return Color(red: 0.86, green: 0.14, blue: 0.16)
+        case "A":
+            return Color(red: 0.10, green: 0.56, blue: 0.42)
+        case "B":
+            return Color(red: 0.08, green: 0.08, blue: 0.08).opacity(0.86)
         default:
             return Color(red: 0.16, green: 0.16, blue: 0.16)
         }
@@ -886,7 +886,7 @@ private struct Pitch: Identifiable, Equatable {
 
     var stickerTextColor: Color {
         switch shortName {
-        case "E":
+        case "B":
             return .white
         default:
             return .black.opacity(0.82)
