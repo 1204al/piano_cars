@@ -425,7 +425,7 @@ private struct ParkedCarView: View {
     var body: some View {
         GeometryReader { geometry in
             let finish = targetPoint(width: geometry.size.width)
-            let size = max(136.0, min(216.0, geometry.size.width / 5.6))
+            let size = max(130.0, min(207.0, geometry.size.width / 5.84))
 
             Image(pitch.carAssetName)
                 .resizable()
@@ -498,15 +498,10 @@ private struct FlyingCarView: View {
         GeometryReader { geometry in
             let start = startPoint(width: geometry.size.width)
             let finish = targetPoint(width: geometry.size.width)
-            let size = max(164.0, min(264.0, geometry.size.width / 4.6))
+            let size = max(158.0, min(254.0, geometry.size.width / 4.79))
             let carPosition = interpolatedPoint(from: start, to: finish, progress: CGFloat(travel))
 
             ZStack {
-                Capsule()
-                    .fill(Color.black.opacity(0.68))
-                    .frame(width: geometry.size.width - 28, height: 10)
-                    .position(x: geometry.size.width / 2, y: start.y + size * 0.38)
-
                 ForEach(0..<3, id: \.self) { index in
                     Circle()
                         .fill(Color.white.opacity(smoke ? 0.52 : 0.0))
