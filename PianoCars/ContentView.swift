@@ -5,7 +5,7 @@ import UIKit
 
 struct ContentView: View {
     @StateObject private var midi = MIDIKeyboardMonitor()
-    @State private var currentIndex = 0
+    @State private var currentIndex = Self.initialCurrentIndex()
     @State private var lastPressedPitch: Pitch?
     @State private var wrongPitch: Pitch?
     @State private var isShowingBluetoothMIDI = false
@@ -18,6 +18,24 @@ struct ContentView: View {
 
     private let song = HappyBirthdaySong.notes
     private let singleKeyAttemptWindow = 0.11
+
+    private static func initialCurrentIndex() -> Int {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+
+        guard
+            let progressArgumentIndex = arguments.firstIndex(of: "-pianocarsDemoProgress"),
+            arguments.indices.contains(progressArgumentIndex + 1),
+            let progress = Int(arguments[progressArgumentIndex + 1])
+        else {
+            return 0
+        }
+
+        return max(0, min(progress, HappyBirthdaySong.notes.count))
+        #else
+        return 0
+        #endif
+    }
 
     private var expectedPitch: Pitch? {
         guard currentIndex < song.count else {

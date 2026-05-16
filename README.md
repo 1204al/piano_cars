@@ -1,6 +1,26 @@
 # PianoCars
 
-A tiny SwiftUI iPad app that listens to a MIDI keyboard and turns piano notes into animated car lanes.
+PianoCars is a tiny SwiftUI iPad app that turns piano practice into a visual game. A child follows the highlighted note, plays the matching MIDI key, and watches a car drive from the piano to the note on the score.
+
+The idea is simple: build extra associations around every note. The note name, the glowing piano key, the score highlight, and the car color all point to the same pitch, so reading music starts to feel less abstract and more like matching a familiar pattern.
+
+## Preview
+
+These screenshots show the lesson after two score rows are filled with parked cars, plus two more completed notes on the next line.
+
+| Landscape | Portrait |
+| --- | --- |
+| <img src="docs/images/pianocars-landscape.png" alt="PianoCars in landscape orientation with cars parked on completed notes" width="640"> | <img src="docs/images/pianocars-portrait.png" alt="PianoCars in portrait orientation with cars parked on completed notes" width="320"> |
+
+## How It Works
+
+1. The app highlights the next note in the song.
+2. The matching piano key glows with the same color as the note.
+3. When the player presses the correct key, a car drives to that note.
+4. Completed notes keep their cars parked on the score.
+5. The next note lights up, building a note-to-key-to-color association step by step.
+
+The current song is **Happy Birthday to You**, arranged as a beginner-friendly practice view.
 
 ## Run on iPad
 
@@ -10,19 +30,19 @@ A tiny SwiftUI iPad app that listens to a MIDI keyboard and turns piano notes in
 4. If Xcode asks, change the bundle identifier from `com.example.pianocars` to something unique.
 5. Connect your iPad, select it as the run destination, and press Run.
 
-You can also run:
+You can also build and install from the terminal:
 
 ```bash
 ./run-ipad.sh
 ```
 
-## Test with a MIDI keyboard
+## Test with a MIDI Keyboard
 
 1. Connect a USB MIDI keyboard to the iPad with a USB-C cable or adapter, or pair a Bluetooth MIDI keyboard.
 2. Launch the app.
-3. Tap **Refresh**.
-4. Press a piano key.
+3. Tap **Connect Piano** or **Refresh** if the keyboard is not detected automatically.
+4. Press the glowing piano key.
 
-Each Note On event launches a car in one of four lanes. The app also shows the last MIDI note name, note number, velocity, and channel.
+Each correct Note On event advances the song and parks a car on the score. The app can also be played from the on-screen piano in the simulator or directly on the iPad.
 
 If Xcode says the iOS platform is not installed, open **Xcode > Settings > Components** and install the iOS platform/runtime first.
