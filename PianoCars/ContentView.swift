@@ -125,11 +125,11 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .frame(maxWidth: 1180)
-        .background(Color(red: 0.94, green: 0.94, blue: 0.88))
+        .background(Color(red: 0.10, green: 0.13, blue: 0.11))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.white.opacity(0.18), lineWidth: 1)
+                .stroke(Color(red: 0.20, green: 0.42, blue: 0.72).opacity(0.62), lineWidth: 1.4)
         )
         .shadow(color: .black.opacity(0.42), radius: 22, y: 12)
     }
@@ -175,7 +175,7 @@ struct ContentView: View {
         HStack(spacing: 12) {
             Text(isComplete ? "Song complete" : "Find this note")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color(red: 0.57, green: 0.52, blue: 0.64))
+                .foregroundStyle(Color.white.opacity(0.62))
 
             Text(expectedPitch?.shortName ?? "--")
                 .font(.headline.monospaced().weight(.black))
@@ -186,13 +186,13 @@ struct ContentView: View {
 
             Text(isComplete ? "Press Start Again" : "Finger 5    Play the glowing key")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color(red: 0.66, green: 0.61, blue: 0.71))
+                .foregroundStyle(Color.white.opacity(0.54))
 
             Spacer()
         }
         .padding(.horizontal, 20)
         .frame(height: 42)
-        .background(Color(red: 0.98, green: 0.95, blue: 1.0))
+        .background(Color(red: 0.12, green: 0.15, blue: 0.13))
     }
 
     private func pianoDock(keyboardHeight: CGFloat) -> some View {
@@ -447,14 +447,14 @@ private struct ParkedCarView: View {
         let notesInRow = rowLengths[row]
         let rowHeight = scoreHeight / CGFloat(scoreRows)
         let scale = noteScale(width: width, rowHeight: rowHeight)
-        let staffTop = rowHeight * 0.34
-        let usableWidth = width - 155
+        let staffTop = rowHeight * 0.33
+        let usableWidth = width - 160
         let step = usableWidth / CGFloat(max(notesInRow - 1, 1))
-        let slotX = 86 + CGFloat(localIndex) * step
+        let slotX = 88 + CGFloat(localIndex) * step
         let note = notes.indices.contains(noteIndex) ? notes[noteIndex] : nil
         let noteYOffset = note.map { noteY($0, scale: scale) } ?? 0
-        let x = slotX + 15 * scale
-        let y = titleHeight + promptHeight + CGFloat(row) * rowHeight + staffTop + noteYOffset - 7 * scale
+        let x = slotX + 17 * scale
+        let y = titleHeight + promptHeight + CGFloat(row) * rowHeight + staffTop + noteYOffset - 10 * scale
 
         return CGPoint(x: x, y: y)
     }
@@ -468,14 +468,14 @@ private struct ParkedCarView: View {
     }
 
     private func noteScale(width: CGFloat, rowHeight: CGFloat) -> CGFloat {
-        min(1.26, max(1.04, min(width / 970, rowHeight / 112)))
+        min(1.34, max(1.08, min(width / 930, rowHeight / 105)))
     }
 
     private func noteY(_ note: SongNote, scale: CGFloat) -> CGFloat {
         let highest = 79.0
         let lowest = 67.0
         let normalized = (Double(note.pitch.midi) - lowest) / (highest - lowest)
-        return CGFloat(26 - normalized * 52) * scale
+        return CGFloat(33 - normalized * 66) * scale
     }
 }
 
@@ -548,14 +548,14 @@ private struct FlyingCarView: View {
         let notesInRow = rowLengths[row]
         let rowHeight = scoreHeight / CGFloat(scoreRows)
         let scale = noteScale(width: width, rowHeight: rowHeight)
-        let staffTop = rowHeight * 0.34
-        let usableWidth = width - 155
+        let staffTop = rowHeight * 0.33
+        let usableWidth = width - 160
         let step = usableWidth / CGFloat(max(notesInRow - 1, 1))
-        let slotX = 86 + CGFloat(localIndex) * step
+        let slotX = 88 + CGFloat(localIndex) * step
         let note = notes.indices.contains(flight.noteIndex) ? notes[flight.noteIndex] : nil
         let noteYOffset = note.map { noteY($0, scale: scale) } ?? 0
-        let x = slotX + 15 * scale
-        let y = titleHeight + promptHeight + CGFloat(row) * rowHeight + staffTop + noteYOffset - 7 * scale
+        let x = slotX + 17 * scale
+        let y = titleHeight + promptHeight + CGFloat(row) * rowHeight + staffTop + noteYOffset - 10 * scale
 
         return CGPoint(x: x, y: y)
     }
@@ -589,14 +589,14 @@ private struct FlyingCarView: View {
     }
 
     private func noteScale(width: CGFloat, rowHeight: CGFloat) -> CGFloat {
-        min(1.26, max(1.04, min(width / 970, rowHeight / 112)))
+        min(1.34, max(1.08, min(width / 930, rowHeight / 105)))
     }
 
     private func noteY(_ note: SongNote, scale: CGFloat) -> CGFloat {
         let highest = 79.0
         let lowest = 67.0
         let normalized = (Double(note.pitch.midi) - lowest) / (highest - lowest)
-        return CGFloat(26 - normalized * 52) * scale
+        return CGFloat(33 - normalized * 66) * scale
     }
 }
 
@@ -680,8 +680,8 @@ private struct NotebookScoreView: View {
             let groupedNotes = chunkedNotes()
             let rowHeight = geometry.size.height / CGFloat(rows)
             let noteScale = min(
-                1.26,
-                max(1.04, min(geometry.size.width / 970, rowHeight / 112))
+                1.34,
+                max(1.08, min(geometry.size.width / 930, rowHeight / 105))
             )
 
             ZStack(alignment: .topLeading) {
@@ -703,12 +703,12 @@ private struct NotebookScoreView: View {
     }
 
     private var paperBackground: some View {
-        Color(red: 0.95, green: 0.95, blue: 0.89)
+        Color(red: 0.10, green: 0.13, blue: 0.10)
             .overlay(
-                VStack(spacing: 24) {
-                    ForEach(0..<16, id: \.self) { _ in
+                VStack(spacing: 30) {
+                    ForEach(0..<14, id: \.self) { _ in
                         Rectangle()
-                            .fill(Color(red: 0.82, green: 0.83, blue: 0.78).opacity(0.28))
+                            .fill(Color(red: 0.34, green: 0.42, blue: 0.35).opacity(0.16))
                             .frame(height: 1)
                     }
                 }
@@ -739,25 +739,25 @@ private struct ScoreStaffRowView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let staffTop = geometry.size.height * 0.34
+            let staffTop = geometry.size.height * 0.33
             let noteSlots = noteSlots(width: geometry.size.width)
 
             ZStack(alignment: .topLeading) {
                 StaffLinesView(scale: scale)
-                    .frame(height: 58 * scale)
-                    .offset(x: 72, y: staffTop)
-                    .frame(width: geometry.size.width - 106, alignment: .leading)
+                    .frame(height: 68 * scale)
+                    .offset(x: 70, y: staffTop)
+                    .frame(width: geometry.size.width - 104, alignment: .leading)
 
                 TrebleClefView(scale: scale)
-                    .frame(width: 38 * scale, height: 72 * scale)
-                    .offset(x: 25, y: staffTop - 12 * scale)
+                    .frame(width: 46 * scale, height: 90 * scale)
+                    .offset(x: 22, y: staffTop - 15 * scale)
 
                 ForEach(Array(notes.enumerated()), id: \.element.id) { localIndex, note in
                     let globalIndex = globalStartIndex + localIndex
 
                     ScoreNoteGlyphView(note: note, state: state(for: globalIndex), scale: scale)
-                        .frame(width: 42 * scale, height: 84 * scale)
-                        .offset(x: noteSlots[localIndex], y: staffTop + noteY(note) - 22 * scale)
+                        .frame(width: 52 * scale, height: 104 * scale)
+                        .offset(x: noteSlots[localIndex], y: staffTop + noteY(note) - 27 * scale)
                         .animation(.spring(response: 0.34, dampingFraction: 0.78), value: currentIndex)
                 }
             }
@@ -781,11 +781,11 @@ private struct ScoreStaffRowView: View {
             return []
         }
 
-        let usableWidth = width - 155
+        let usableWidth = width - 160
         let step = usableWidth / CGFloat(max(notes.count - 1, 1))
 
         return notes.indices.map { index in
-            86 + CGFloat(index) * step
+            88 + CGFloat(index) * step
         }
     }
 
@@ -793,7 +793,7 @@ private struct ScoreStaffRowView: View {
         let highest = 79.0
         let lowest = 67.0
         let normalized = (Double(note.pitch.midi) - lowest) / (highest - lowest)
-        return CGFloat(26 - normalized * 52) * scale
+        return CGFloat(33 - normalized * 66) * scale
     }
 }
 
@@ -801,11 +801,11 @@ private struct StaffLinesView: View {
     let scale: CGFloat
 
     var body: some View {
-        VStack(spacing: 10 * scale) {
+        VStack(spacing: 11 * scale) {
             ForEach(0..<5, id: \.self) { _ in
                 Rectangle()
-                    .fill(Color(red: 0.56, green: 0.66, blue: 0.61).opacity(0.52))
-                    .frame(height: 1)
+                    .fill(Color.white.opacity(0.58))
+                    .frame(height: 1.25)
             }
         }
     }
@@ -816,8 +816,8 @@ private struct TrebleClefView: View {
 
     var body: some View {
         Text("𝄞")
-            .font(.system(size: 58 * scale, weight: .regular, design: .serif))
-            .foregroundStyle(Color(red: 0.58, green: 0.48, blue: 0.68).opacity(0.55))
+            .font(.system(size: 72 * scale, weight: .regular, design: .serif))
+            .foregroundStyle(Color(red: 0.75, green: 0.69, blue: 0.92).opacity(0.92))
     }
 }
 
@@ -830,48 +830,55 @@ private struct ScoreNoteGlyphView: View {
         ZStack(alignment: .topLeading) {
             if note.duration != .whole {
                 Rectangle()
-                    .fill(noteInk.opacity(state == .waiting ? 0.52 : 0.82))
-                    .frame(width: 2.3 * scale, height: stemHeight)
-                    .offset(x: 27 * scale, y: -stemHeight + 18 * scale)
+                    .fill(noteInk.opacity(state == .waiting ? 0.74 : 0.96))
+                    .frame(width: 2.8 * scale, height: stemHeight)
+                    .offset(x: 32 * scale, y: -stemHeight + 22 * scale)
             }
 
             Ellipse()
                 .fill(headFill)
                 .overlay(
                     Ellipse()
-                        .stroke(noteInk.opacity(0.82), lineWidth: note.duration == .whole ? 3.2 * scale : 0)
+                        .stroke(noteInk.opacity(0.98), lineWidth: note.duration == .whole ? 4.4 * scale : 0)
                 )
-                .frame(width: 27 * scale, height: 18 * scale)
+                .frame(width: 33 * scale, height: 21 * scale)
                 .rotationEffect(.degrees(-16))
-                .shadow(color: state == .active ? Color.black.opacity(0.18) : .clear, radius: 5)
+                .shadow(color: state == .active ? noteInk.opacity(0.35) : .clear, radius: 8)
 
             Text(note.pitch.shortName)
-                .font(.system(size: 10 * scale, weight: .bold))
-                .foregroundStyle(Color(red: 0.33, green: 0.34, blue: 0.34))
-                .frame(width: 34 * scale)
-                .offset(x: -3 * scale, y: 30 * scale)
+                .font(.system(size: 14 * scale, weight: .black))
+                .foregroundStyle(noteInk.opacity(state == .waiting ? 0.74 : 1))
+                .frame(width: 42 * scale)
+                .offset(x: -5 * scale, y: 35 * scale)
         }
-        .scaleEffect(state == .active ? 1.08 : 1)
-        .opacity(state == .waiting ? 0.55 : 1)
+        .scaleEffect(state == .active ? 1.04 : 1)
+        .opacity(state == .waiting ? 0.78 : 1)
     }
 
     private var stemHeight: CGFloat {
         switch note.duration {
         case .quarter:
-            return 46 * scale
+            return 58 * scale
         case .half:
-            return 41 * scale
+            return 52 * scale
         case .whole:
             return 0
         }
     }
 
     private var headFill: Color {
-        note.duration == .whole ? Color(red: 0.95, green: 0.95, blue: 0.89) : noteInk
+        note.duration == .whole ? Color(red: 0.10, green: 0.13, blue: 0.10) : noteInk
     }
 
     private var noteInk: Color {
-        Color(red: 0.18, green: 0.22, blue: 0.22)
+        switch state {
+        case .active:
+            return Color(red: 1.0, green: 0.64, blue: 0.08)
+        case .played:
+            return Color(red: 0.34, green: 0.28, blue: 0.52)
+        case .waiting:
+            return Color(red: 0.36, green: 0.31, blue: 0.54)
+        }
     }
 }
 
