@@ -953,9 +953,13 @@ private struct ScoreNoteGlyphView: View {
                     Ellipse()
                         .stroke(noteInk.opacity(0.98), lineWidth: note.duration == .whole ? 4.4 * scale : 0)
                 )
+                .overlay(
+                    Ellipse()
+                        .stroke(activeContrastStroke, lineWidth: state == .active ? 2.2 * scale : 0)
+                )
                 .frame(width: 33 * scale, height: 21 * scale)
                 .rotationEffect(.degrees(-16))
-                .shadow(color: state == .active ? noteInk.opacity(0.35) : .clear, radius: 8)
+                .shadow(color: state == .active ? noteInk.opacity(0.42) : .clear, radius: 8)
 
             Text(note.pitch.shortName)
                 .font(.system(size: 14 * scale, weight: .black))
@@ -985,12 +989,20 @@ private struct ScoreNoteGlyphView: View {
     private var noteInk: Color {
         switch state {
         case .active:
-            return Color(red: 1.0, green: 0.64, blue: 0.08)
+            return note.pitch.stickerColor
         case .played:
             return isDarkMode ? Color(red: 0.34, green: 0.28, blue: 0.52) : Color(red: 0.21, green: 0.25, blue: 0.24)
         case .waiting:
             return isDarkMode ? Color(red: 0.36, green: 0.31, blue: 0.54) : Color(red: 0.45, green: 0.49, blue: 0.47)
         }
+    }
+
+    private var activeContrastStroke: Color {
+        guard state == .active else {
+            return .clear
+        }
+
+        return isDarkMode ? Color.white.opacity(0.62) : Color.black.opacity(0.18)
     }
 
     private var scoreBackground: Color {
