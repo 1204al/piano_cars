@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var isShowingBluetoothMIDI = false
     @State private var drivingCars: [CarFlight] = []
     @State private var lessonRunID = UUID()
+    @State private var isDarkMode = true
 
     private let song = HappyBirthdaySong.notes
 
@@ -55,10 +56,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
                 LinearGradient(
-                    colors: [
-                        Color(red: 0.08, green: 0.08, blue: 0.08),
-                        Color(red: 0.16, green: 0.15, blue: 0.13)
-                    ],
+                    colors: appBackgroundColors,
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
@@ -86,7 +84,7 @@ struct ContentView: View {
             titleBar
             lessonPrompt
 
-            NotebookScoreView(notes: song, currentIndex: currentIndex)
+            NotebookScoreView(notes: song, currentIndex: currentIndex, isDarkMode: isDarkMode)
                 .frame(maxWidth: .infinity)
                 .frame(height: scoreHeight)
 
@@ -119,22 +117,31 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .frame(maxWidth: 1180)
-        .background(Color(red: 0.10, green: 0.13, blue: 0.11))
+        .background(frameBackground)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color(red: 0.20, green: 0.42, blue: 0.72).opacity(0.62), lineWidth: 1.4)
+                .stroke(frameStroke, lineWidth: 1.4)
         )
-        .shadow(color: .black.opacity(0.42), radius: 22, y: 12)
+        .shadow(color: .black.opacity(isDarkMode ? 0.42 : 0.22), radius: 22, y: 12)
     }
 
     private var titleBar: some View {
         HStack(spacing: 16) {
             Text("Happy Birthday to You")
                 .font(.headline.weight(.heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(titleForeground)
 
             Spacer()
+
+            Button {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                    isDarkMode.toggle()
+                }
+            } label: {
+                Label(isDarkMode ? "Dark" : "Light", systemImage: isDarkMode ? "moon.fill" : "sun.max.fill")
+            }
+            .buttonStyle(ChromePillButtonStyle(tint: themeButtonTint))
 
             Button {
                 advanceWithExpectedPitch()
@@ -162,14 +169,14 @@ struct ContentView: View {
         }
         .padding(.horizontal, 18)
         .frame(height: 48)
-        .background(Color(red: 0.17, green: 0.19, blue: 0.20))
+        .background(titleBackground)
     }
 
     private var lessonPrompt: some View {
         HStack(spacing: 12) {
             Text(isComplete ? "Song complete" : "Find this note")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.white.opacity(0.62))
+                .foregroundStyle(promptPrimary)
 
             Text(expectedPitch?.shortName ?? "--")
                 .font(.headline.monospaced().weight(.black))
@@ -180,13 +187,13 @@ struct ContentView: View {
 
             Text(isComplete ? "Press Start Again" : "Finger 5    Play the glowing key")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.white.opacity(0.54))
+                .foregroundStyle(promptSecondary)
 
             Spacer()
         }
         .padding(.horizontal, 20)
         .frame(height: 42)
-        .background(Color(red: 0.12, green: 0.15, blue: 0.13))
+        .background(promptBackground)
     }
 
     private func pianoDock(keyboardHeight: CGFloat) -> some View {
@@ -194,7 +201,7 @@ struct ContentView: View {
             Text("PIANO")
                 .font(.caption2.weight(.black))
                 .tracking(1.2)
-                .foregroundStyle(Color(red: 0.58, green: 0.55, blue: 0.48))
+                .foregroundStyle(pianoLabelColor)
 
             PianoKeyboardView(
                 activePitch: expectedPitch,
@@ -207,7 +214,61 @@ struct ContentView: View {
         .padding(.horizontal, 14)
         .padding(.top, 8)
         .padding(.bottom, 12)
-        .background(Color(red: 0.12, green: 0.12, blue: 0.12))
+        .background(pianoDockBackground)
+    }
+
+    private var appBackgroundColors: [Color] {
+        if isDarkMode {
+            return [
+                Color(red: 0.08, green: 0.08, blue: 0.08),
+                Color(red: 0.16, green: 0.15, blue: 0.13)
+            ]
+        }
+
+        return [
+            Color(red: 0.82, green: 0.82, blue: 0.76),
+            Color(red: 0.66, green: 0.65, blue: 0.58)
+        ]
+    }
+
+    private var frameBackground: Color {
+        isDarkMode ? Color(red: 0.10, green: 0.13, blue: 0.11) : Color(red: 0.95, green: 0.95, blue: 0.89)
+    }
+
+    private var frameStroke: Color {
+        isDarkMode ? Color(red: 0.20, green: 0.42, blue: 0.72).opacity(0.62) : Color(red: 0.40, green: 0.43, blue: 0.39).opacity(0.44)
+    }
+
+    private var titleBackground: Color {
+        isDarkMode ? Color(red: 0.17, green: 0.19, blue: 0.20) : Color(red: 0.93, green: 0.92, blue: 0.84)
+    }
+
+    private var titleForeground: Color {
+        isDarkMode ? .white : Color(red: 0.18, green: 0.19, blue: 0.17)
+    }
+
+    private var promptBackground: Color {
+        isDarkMode ? Color(red: 0.12, green: 0.15, blue: 0.13) : Color(red: 0.98, green: 0.96, blue: 0.90)
+    }
+
+    private var promptPrimary: Color {
+        isDarkMode ? Color.white.opacity(0.62) : Color(red: 0.46, green: 0.43, blue: 0.50)
+    }
+
+    private var promptSecondary: Color {
+        isDarkMode ? Color.white.opacity(0.54) : Color(red: 0.55, green: 0.52, blue: 0.58)
+    }
+
+    private var pianoDockBackground: Color {
+        isDarkMode ? Color(red: 0.12, green: 0.12, blue: 0.12) : Color(red: 0.16, green: 0.16, blue: 0.14)
+    }
+
+    private var pianoLabelColor: Color {
+        isDarkMode ? Color(red: 0.58, green: 0.55, blue: 0.48) : Color(red: 0.74, green: 0.71, blue: 0.62)
+    }
+
+    private var themeButtonTint: Color {
+        isDarkMode ? Color(red: 0.32, green: 0.35, blue: 0.40) : Color(red: 0.82, green: 0.62, blue: 0.24)
     }
 
     private func advanceWithExpectedPitch() {
@@ -620,6 +681,7 @@ private struct PianoConnectionMenu: View {
 private struct NotebookScoreView: View {
     let notes: [SongNote]
     let currentIndex: Int
+    let isDarkMode: Bool
 
     private let rows = 4
 
@@ -641,7 +703,8 @@ private struct NotebookScoreView: View {
                             notes: groupedNotes.indices.contains(row) ? groupedNotes[row] : [],
                             globalStartIndex: startIndex(for: row),
                             currentIndex: currentIndex,
-                            scale: noteScale
+                            scale: noteScale,
+                            isDarkMode: isDarkMode
                         )
                         .frame(height: rowHeight)
                     }
@@ -651,16 +714,24 @@ private struct NotebookScoreView: View {
     }
 
     private var paperBackground: some View {
-        Color(red: 0.10, green: 0.13, blue: 0.10)
+        scoreBackground
             .overlay(
                 VStack(spacing: 30) {
                     ForEach(0..<14, id: \.self) { _ in
                         Rectangle()
-                            .fill(Color(red: 0.34, green: 0.42, blue: 0.35).opacity(0.16))
+                            .fill(pageRuleColor)
                             .frame(height: 1)
                     }
                 }
             )
+    }
+
+    private var scoreBackground: Color {
+        isDarkMode ? Color(red: 0.10, green: 0.13, blue: 0.10) : Color(red: 0.95, green: 0.95, blue: 0.89)
+    }
+
+    private var pageRuleColor: Color {
+        isDarkMode ? Color(red: 0.34, green: 0.42, blue: 0.35).opacity(0.16) : Color(red: 0.76, green: 0.78, blue: 0.72).opacity(0.24)
     }
 
     private func chunkedNotes() -> [[SongNote]] {
@@ -684,6 +755,7 @@ private struct ScoreStaffRowView: View {
     let globalStartIndex: Int
     let currentIndex: Int
     let scale: CGFloat
+    let isDarkMode: Bool
 
     var body: some View {
         GeometryReader { geometry in
@@ -691,19 +763,19 @@ private struct ScoreStaffRowView: View {
             let noteSlots = noteSlots(width: geometry.size.width)
 
             ZStack(alignment: .topLeading) {
-                StaffLinesView(scale: scale)
+                StaffLinesView(scale: scale, isDarkMode: isDarkMode)
                     .frame(height: 68 * scale)
                     .offset(x: 70, y: staffTop)
                     .frame(width: geometry.size.width - 104, alignment: .leading)
 
-                TrebleClefView(scale: scale)
+                TrebleClefView(scale: scale, isDarkMode: isDarkMode)
                     .frame(width: 46 * scale, height: 90 * scale)
                     .offset(x: 22, y: staffTop - 15 * scale)
 
                 ForEach(Array(notes.enumerated()), id: \.element.id) { localIndex, note in
                     let globalIndex = globalStartIndex + localIndex
 
-                    ScoreNoteGlyphView(note: note, state: state(for: globalIndex), scale: scale)
+                    ScoreNoteGlyphView(note: note, state: state(for: globalIndex), scale: scale, isDarkMode: isDarkMode)
                         .frame(width: 52 * scale, height: 104 * scale)
                         .offset(x: noteSlots[localIndex], y: staffTop + noteY(note) - 27 * scale)
                         .animation(.spring(response: 0.34, dampingFraction: 0.78), value: currentIndex)
@@ -747,12 +819,13 @@ private struct ScoreStaffRowView: View {
 
 private struct StaffLinesView: View {
     let scale: CGFloat
+    let isDarkMode: Bool
 
     var body: some View {
         VStack(spacing: 11 * scale) {
             ForEach(0..<5, id: \.self) { _ in
                 Rectangle()
-                    .fill(Color.white.opacity(0.58))
+                    .fill(isDarkMode ? Color.white.opacity(0.58) : Color(red: 0.46, green: 0.52, blue: 0.49).opacity(0.60))
                     .frame(height: 1.25)
             }
         }
@@ -761,11 +834,12 @@ private struct StaffLinesView: View {
 
 private struct TrebleClefView: View {
     let scale: CGFloat
+    let isDarkMode: Bool
 
     var body: some View {
         Text("𝄞")
             .font(.system(size: 72 * scale, weight: .regular, design: .serif))
-            .foregroundStyle(Color(red: 0.75, green: 0.69, blue: 0.92).opacity(0.92))
+            .foregroundStyle(isDarkMode ? Color(red: 0.75, green: 0.69, blue: 0.92).opacity(0.92) : Color(red: 0.55, green: 0.47, blue: 0.67).opacity(0.72))
     }
 }
 
@@ -773,6 +847,7 @@ private struct ScoreNoteGlyphView: View {
     let note: SongNote
     let state: NoteGlyphState
     let scale: CGFloat
+    let isDarkMode: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -815,7 +890,7 @@ private struct ScoreNoteGlyphView: View {
     }
 
     private var headFill: Color {
-        note.duration == .whole ? Color(red: 0.10, green: 0.13, blue: 0.10) : noteInk
+        note.duration == .whole ? scoreBackground : noteInk
     }
 
     private var noteInk: Color {
@@ -823,10 +898,14 @@ private struct ScoreNoteGlyphView: View {
         case .active:
             return Color(red: 1.0, green: 0.64, blue: 0.08)
         case .played:
-            return Color(red: 0.34, green: 0.28, blue: 0.52)
+            return isDarkMode ? Color(red: 0.34, green: 0.28, blue: 0.52) : Color(red: 0.21, green: 0.25, blue: 0.24)
         case .waiting:
-            return Color(red: 0.36, green: 0.31, blue: 0.54)
+            return isDarkMode ? Color(red: 0.36, green: 0.31, blue: 0.54) : Color(red: 0.45, green: 0.49, blue: 0.47)
         }
+    }
+
+    private var scoreBackground: Color {
+        isDarkMode ? Color(red: 0.10, green: 0.13, blue: 0.10) : Color(red: 0.95, green: 0.95, blue: 0.89)
     }
 }
 
