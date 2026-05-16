@@ -40,22 +40,16 @@ struct ContentView: View {
             let outerPadding = isLandscape ? 18.0 : 30.0
             let verticalPadding = isLandscape ? 14.0 : 24.0
             let keyboardHeight = isLandscape ? 148.0 : 165.0
-            let bottomControlsHeight = isLandscape ? 46.0 : 48.0
-            let stackSpacing = isLandscape ? 8.0 : 12.0
             let availableHeight = max(
                 1.0,
                 geometry.size.height - geometry.safeAreaInsets.top - geometry.safeAreaInsets.bottom - (verticalPadding * 2)
             )
-            let lessonFrameHeight = max(1.0, availableHeight - bottomControlsHeight - stackSpacing)
+            let lessonFrameHeight = availableHeight
             let pianoDockHeight = keyboardHeight + 36.0
             let scoreHeight = max(260.0, lessonFrameHeight - 48 - 42 - pianoDockHeight)
 
-            VStack(spacing: stackSpacing) {
-                lessonFrame(scoreHeight: scoreHeight, keyboardHeight: keyboardHeight)
-                    .frame(height: lessonFrameHeight)
-                bottomControls(isLandscape: isLandscape)
-                    .frame(height: bottomControlsHeight)
-            }
+            lessonFrame(scoreHeight: scoreHeight, keyboardHeight: keyboardHeight)
+                .frame(height: lessonFrameHeight)
             .padding(.horizontal, outerPadding)
             .padding(.vertical, verticalPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -214,56 +208,6 @@ struct ContentView: View {
         .padding(.top, 8)
         .padding(.bottom, 12)
         .background(Color(red: 0.12, green: 0.12, blue: 0.12))
-    }
-
-    private func bottomControls(isLandscape: Bool) -> some View {
-        HStack(spacing: isLandscape ? 10 : 14) {
-            midiStatus
-                .layoutPriority(1)
-
-            Button {
-                midi.refreshAndConnect()
-            } label: {
-                Label("Refresh MIDI", systemImage: "arrow.clockwise")
-            }
-            .buttonStyle(ChromePillButtonStyle(tint: Color(red: 0.19, green: 0.32, blue: 0.48)))
-
-            Button {
-                isShowingBluetoothMIDI = true
-            } label: {
-                Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right")
-            }
-            .buttonStyle(ChromePillButtonStyle(tint: Color(red: 0.19, green: 0.32, blue: 0.48)))
-
-            if !isLandscape {
-                Spacer()
-
-                installInfo
-            }
-        }
-        .frame(maxWidth: 1040)
-        .font(.subheadline.weight(.semibold))
-        .padding(.horizontal, isLandscape ? 4 : 0)
-    }
-
-    private var midiStatus: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(midi.isConnected ? .green : .gray)
-                .frame(width: 9, height: 9)
-
-            Text(midi.status)
-                .foregroundStyle(Color.white.opacity(0.68))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-        }
-        .font(.subheadline)
-    }
-
-    private var installInfo: some View {
-        Text("Installed: \(AppBuildInfo.installDate)")
-            .font(.footnote.monospaced())
-            .foregroundStyle(.secondary)
     }
 
     private func advanceWithExpectedPitch() {
@@ -430,7 +374,7 @@ private struct ParkedCarView: View {
     var body: some View {
         GeometryReader { geometry in
             let finish = targetPoint(width: geometry.size.width)
-            let size = max(130.0, min(207.0, geometry.size.width / 5.84))
+            let size = max(104.0, min(166.0, geometry.size.width / 7.30))
 
             Image(pitch.carAssetName)
                 .resizable()
@@ -503,7 +447,7 @@ private struct FlyingCarView: View {
         GeometryReader { geometry in
             let start = startPoint(width: geometry.size.width)
             let finish = targetPoint(width: geometry.size.width)
-            let size = max(158.0, min(254.0, geometry.size.width / 4.79))
+            let size = max(126.0, min(203.0, geometry.size.width / 5.99))
             let carPosition = interpolatedPoint(from: start, to: finish, progress: CGFloat(travel))
 
             ZStack {
@@ -612,13 +556,17 @@ private struct PianoConnectionMenu: View {
             Button {
                 onReconnect()
             } label: {
-                Label("Reconnect Piano", systemImage: "arrow.clockwise")
+                Label("Refresh MIDI", systemImage: "arrow.clockwise")
             }
 
             Button {
                 onBluetooth()
             } label: {
-                Label("Bluetooth MIDI", systemImage: "dot.radiowaves.left.and.right")
+                Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right")
+            }
+
+            Section("Status") {
+                Label(status, systemImage: isConnected ? "checkmark.circle.fill" : "circle")
             }
 
             Section("Sources") {
