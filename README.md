@@ -6,11 +6,15 @@ The idea is simple: build extra associations around every note. The note name, t
 
 ## Preview
 
-These screenshots show the lesson after two score rows are filled with parked cars, plus two more completed notes on the next line.
+These screenshots show the lesson after two score rows are filled with parked cars, plus two more completed notes on the next line. Dark and light themes use the same note-to-key color mapping.
 
-| Landscape | Portrait |
+| Dark Landscape | Light Landscape |
 | --- | --- |
-| <img src="docs/images/pianocars-landscape.png" alt="PianoCars in landscape orientation with cars parked on completed notes" width="640"> | <img src="docs/images/pianocars-portrait.png" alt="PianoCars in portrait orientation with cars parked on completed notes" width="320"> |
+| <img src="docs/images/pianocars-landscape.png" alt="PianoCars in dark landscape orientation with cars parked on completed notes" width="520"> | <img src="docs/images/pianocars-light-landscape.png" alt="PianoCars in light landscape orientation with cars parked on completed notes" width="520"> |
+
+| Dark Portrait | Light Portrait |
+| --- | --- |
+| <img src="docs/images/pianocars-portrait.png" alt="PianoCars in dark portrait orientation with cars parked on completed notes" width="320"> | <img src="docs/images/pianocars-light-portrait.png" alt="PianoCars in light portrait orientation with cars parked on completed notes" width="320"> |
 
 ## How It Works
 

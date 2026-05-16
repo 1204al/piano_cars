@@ -11,7 +11,7 @@ struct ContentView: View {
     @State private var isShowingBluetoothMIDI = false
     @State private var drivingCars: [CarFlight] = []
     @State private var lessonRunID = UUID()
-    @State private var isDarkMode = true
+    @State private var isDarkMode = Self.initialDarkMode()
     @State private var isSingleKeyModeEnabled = true
     @State private var pendingAttemptPitches: [Pitch] = []
     @State private var pendingAttemptID: UUID?
@@ -34,6 +34,23 @@ struct ContentView: View {
         return max(0, min(progress, HappyBirthdaySong.notes.count))
         #else
         return 0
+        #endif
+    }
+
+    private static func initialDarkMode() -> Bool {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+
+        guard
+            let themeArgumentIndex = arguments.firstIndex(of: "-pianocarsDemoTheme"),
+            arguments.indices.contains(themeArgumentIndex + 1)
+        else {
+            return true
+        }
+
+        return arguments[themeArgumentIndex + 1].lowercased() != "light"
+        #else
+        return true
         #endif
     }
 
