@@ -12,8 +12,12 @@ struct ContentView: View {
     @State private var drivingCars: [CarFlight] = []
     @State private var lessonRunID = UUID()
     @State private var isDarkMode = true
+    @State private var isSingleKeyModeEnabled = true
+    @State private var pendingAttemptPitches: [Pitch] = []
+    @State private var pendingAttemptID: UUID?
 
     private let song = HappyBirthdaySong.notes
+    private let singleKeyAttemptWindow = 0.11
 
     private var expectedPitch: Pitch? {
         guard currentIndex < song.count else {
@@ -144,6 +148,16 @@ struct ContentView: View {
             .buttonStyle(ChromePillButtonStyle(tint: themeButtonTint))
 
             Button {
+                cancelPendingAttempt()
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                    isSingleKeyModeEnabled.toggle()
+                }
+            } label: {
+                Label("One Key", systemImage: isSingleKeyModeEnabled ? "checkmark.shield.fill" : "shield.slash.fill")
+            }
+            .buttonStyle(ChromePillButtonStyle(tint: singleKeyButtonTint))
+
+            Button {
                 advanceWithExpectedPitch()
             } label: {
                 Label(isComplete ? "Start Again" : "Move Notes", systemImage: isComplete ? "arrow.counterclockwise" : "arrow.right.circle.fill")
@@ -271,6 +285,12 @@ struct ContentView: View {
         isDarkMode ? Color(red: 0.32, green: 0.35, blue: 0.40) : Color(red: 0.82, green: 0.62, blue: 0.24)
     }
 
+    private var singleKeyButtonTint: Color {
+        isSingleKeyModeEnabled
+            ? Color(red: 0.25, green: 0.58, blue: 0.36)
+            : Color(red: 0.42, green: 0.42, blue: 0.46)
+    }
+
     private func advanceWithExpectedPitch() {
         if isComplete {
             resetSong()
@@ -281,6 +301,7 @@ struct ContentView: View {
             return
         }
 
+        cancelPendingAttempt()
         advance(playedPitch: expectedPitch)
     }
 
@@ -290,6 +311,48 @@ struct ContentView: View {
             return
         }
 
+        guard isSingleKeyModeEnabled else {
+            resolveSinglePitchAttempt(pitch)
+            return
+        }
+
+        queueSingleKeyAttempt(pitch)
+    }
+
+    private func queueSingleKeyAttempt(_ pitch: Pitch) {
+        if !pendingAttemptPitches.contains(pitch) {
+            pendingAttemptPitches.append(pitch)
+        }
+
+        guard pendingAttemptID == nil else {
+            return
+        }
+
+        let attemptID = UUID()
+        pendingAttemptID = attemptID
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + singleKeyAttemptWindow) {
+            finalizeSingleKeyAttempt(attemptID)
+        }
+    }
+
+    private func finalizeSingleKeyAttempt(_ attemptID: UUID) {
+        guard pendingAttemptID == attemptID else {
+            return
+        }
+
+        let pitches = pendingAttemptPitches
+        cancelPendingAttempt()
+
+        guard pitches.count == 1, let pitch = pitches.first else {
+            showGroupedPitchAttempt(pitches)
+            return
+        }
+
+        resolveSinglePitchAttempt(pitch)
+    }
+
+    private func resolveSinglePitchAttempt(_ pitch: Pitch) {
         guard pitch == expectedPitch else {
             showWrongPitch(pitch)
             return
@@ -343,7 +406,33 @@ struct ContentView: View {
         }
     }
 
+    private func showGroupedPitchAttempt(_ pitches: [Pitch]) {
+        let expected = expectedPitch
+        let rejectedPitch = pitches.first { pitch in
+            guard let expected else {
+                return true
+            }
+
+            return pitch != expected
+        } ?? pitches.first ?? expected
+
+        wrongPitch = rejectedPitch
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+            if wrongPitch == rejectedPitch {
+                wrongPitch = nil
+            }
+        }
+    }
+
+    private func cancelPendingAttempt() {
+        pendingAttemptID = nil
+        pendingAttemptPitches = []
+    }
+
     private func resetSong() {
+        cancelPendingAttempt()
+
         withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
             currentIndex = 0
             lastPressedPitch = nil
