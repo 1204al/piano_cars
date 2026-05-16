@@ -40,19 +40,20 @@ struct ContentView: View {
             let outerPadding = isLandscape ? 18.0 : 30.0
             let verticalPadding = isLandscape ? 14.0 : 24.0
             let keyboardHeight = isLandscape ? 148.0 : 165.0
-            let bottomControlsHeight = 42.0
-            let frameHeight = max(
-                560.0,
-                geometry.size.height - (verticalPadding * 2) - bottomControlsHeight - 12
+            let bottomControlsHeight = isLandscape ? 46.0 : 48.0
+            let stackSpacing = isLandscape ? 8.0 : 12.0
+            let availableHeight = max(
+                1.0,
+                geometry.size.height - geometry.safeAreaInsets.top - geometry.safeAreaInsets.bottom - (verticalPadding * 2)
             )
-            let scoreHeight = max(
-                isLandscape ? 455.0 : 575.0,
-                frameHeight - 48 - 42 - keyboardHeight - 32
-            )
+            let lessonFrameHeight = max(1.0, availableHeight - bottomControlsHeight - stackSpacing)
+            let pianoDockHeight = keyboardHeight + 36.0
+            let scoreHeight = max(260.0, lessonFrameHeight - 48 - 42 - pianoDockHeight)
 
-            VStack(spacing: 12) {
+            VStack(spacing: stackSpacing) {
                 lessonFrame(scoreHeight: scoreHeight, keyboardHeight: keyboardHeight)
-                bottomControls
+                    .frame(height: lessonFrameHeight)
+                bottomControls(isLandscape: isLandscape)
                     .frame(height: bottomControlsHeight)
             }
             .padding(.horizontal, outerPadding)
@@ -215,9 +216,10 @@ struct ContentView: View {
         .background(Color(red: 0.12, green: 0.12, blue: 0.12))
     }
 
-    private var bottomControls: some View {
-        HStack(spacing: 14) {
+    private func bottomControls(isLandscape: Bool) -> some View {
+        HStack(spacing: isLandscape ? 10 : 14) {
             midiStatus
+                .layoutPriority(1)
 
             Button {
                 midi.refreshAndConnect()
@@ -233,12 +235,15 @@ struct ContentView: View {
             }
             .buttonStyle(ChromePillButtonStyle(tint: Color(red: 0.19, green: 0.32, blue: 0.48)))
 
-            Spacer()
+            if !isLandscape {
+                Spacer()
 
-            installInfo
+                installInfo
+            }
         }
         .frame(maxWidth: 1040)
         .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, isLandscape ? 4 : 0)
     }
 
     private var midiStatus: some View {
@@ -248,7 +253,7 @@ struct ContentView: View {
                 .frame(width: 9, height: 9)
 
             Text(midi.status)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.white.opacity(0.68))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
