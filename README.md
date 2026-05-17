@@ -16,6 +16,14 @@ These screenshots show the lesson after two score rows are filled with parked ca
 | --- | --- |
 | <img src="docs/images/pianocars-portrait.png" alt="PianoCars in dark portrait orientation with cars parked on completed notes" width="320"> | <img src="docs/images/pianocars-light-portrait.png" alt="PianoCars in light portrait orientation with cars parked on completed notes" width="320"> |
 
+## Real Setup
+
+<img src="docs/images/pianocars-real-keyboard-setup.jpeg" alt="PianoCars running on an iPad above a Yamaha keyboard with colored stickers on the piano keys" width="360">
+
+The colors are not random decoration. Each sticker color is a deliberate cue that connects the real piano key to the same pitch color in the app: the glowing on-screen key, the highlighted score note, and the car that parks on the note all use the same association. In the photo, the iPad is connected above the keyboard so the child can see the screen, the real keys, and the matching color system at the same time.
+
+Many digital pianos and keyboards have a USB-B port, the same square-looking connector often used by printers. With a standard USB-B cable and the right USB-C or Lightning adapter, you can connect the piano directly to an iPad or laptop and use it as a MIDI keyboard.
+
 ## How It Works
 
 1. The app highlights the next note in the song.
